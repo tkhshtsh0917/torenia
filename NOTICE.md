@@ -22,7 +22,7 @@ PyTorch, Transformers, PEFT, safetensors, scikit-learn and vLLM are installed as
 
 The task design and the calibration ideas follow SearchJev ([arXiv:2610.05107](https://arxiv.org/abs/2610.05107)). torenia uses neither its weights nor its data, and none of its code is bundled.
 
-Models named in the code and the documentation are not distributed with torenia. The released model is Qwen3.5-4B with trained weights merged in, and its training data was written and checked by the models below. Their licenses as published by their authors on 2026-12-06:
+Models named in the code and the documentation are not distributed with torenia. A model made with the default recipe is Qwen3.5-4B with trained weights merged in, and its training data is written and checked by the models below. Their licenses as published by their authors on 2026-12-06:
 
 | Model | Role | License |
 | --- | --- | --- |

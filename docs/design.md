@@ -55,10 +55,7 @@ the kind of question) predicts the label.
 - **States from real searches**, labelled by people outside this repository, in the same record format.
   `torenia calibrate` fits a temperature and a threshold on them, and `torenia compare` compares two models on
   the same states by how well they rank them (AUC), with a paired bootstrap over questions.
-- **The search loop itself.** The released model was also judged by what an agent ends up with, on recorded
+- **The search loop itself.** A model is also judged by what an agent ends up with, on recorded
   web searches: at a threshold where it spends the same number of searches on average, how many final answers
   are correct, and how many stops come before the evidence answers the question. These searches and their
   replay are not part of this repository.
-
-The [model card](https://huggingface.co/tkhshtsh0917/torenia-4b) gives the results of the released model on each of these, how the threshold was set,
-and the limits found.

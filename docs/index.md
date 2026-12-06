@@ -8,18 +8,19 @@ hide:
 
 # torenia
 
-A Japanese stop-or-search decision model for search agents, trained on synthetic data that records how every
-row was made, with tools to set the stop threshold on your own search.
+Make a Japanese stop-or-search decision model for search agents: synthetic data that records how every row
+was made, training, export to GGUF, and tools to set the stop threshold on your own search.
 
 [Serve the model](guides/serve.md){ .md-button .md-button--primary }
 [Calibrate on your search](guides/calibrate.md){ .md-button }
-[Model on Hugging Face](https://huggingface.co/tkhshtsh0917/torenia-4b){ .md-button }
+[Make the synthetic data](guides/synthesize.md){ .md-button }
 
 </div>
 
 Given a question and the evidence retrieved so far, the model returns the probability that the evidence already
 answers every requirement of the question, so that an agent can stop searching and answer, or keep searching.
-llama.cpp serves it as a GGUF file; a Transformers export is published too. The
+llama.cpp serves it as a GGUF file, and its Transformers export works without llama.cpp. No trained model is
+published yet. The
 [README](https://github.com/tkhshtsh0917/torenia/blob/main/README.md) gives the overview, the commands and the
 setup, and [Design](design.md) explains what the model decides, where its training data comes from, and how it
 is checked.

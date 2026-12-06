@@ -13,8 +13,7 @@ question. Replace `search` with your own retrieval; the loop and the decision st
     uv run python examples/search_loop.py --threshold T
     uv run python examples/search_loop.py --export RUN/export --device cpu --threshold T
 
-`--threshold` is the stop threshold of the model card, or one you chose on your own search with
-`torenia calibrate`.
+`--threshold` is a stop threshold you chose on your own search with `torenia calibrate`.
 """
 
 from __future__ import annotations

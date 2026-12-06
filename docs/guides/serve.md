@@ -15,13 +15,10 @@ cd llama.cpp && git checkout 1014775c8a10e52d2cc3189a13d3b9437fa0213c
 cmake -B build && cmake --build build --target llama-server -j
 ```
 
-## Get the model
+## Get the GGUF
 
-The GGUF and the [model card](https://huggingface.co/tkhshtsh0917/torenia-4b) are on Hugging Face:
-
-```bash
-hf download tkhshtsh0917/torenia-4b torenia-4b-Q8_0.gguf --local-dir .
-```
+No trained model is published yet. Build the GGUF from your own training runs as in [export](export.md);
+`torenia export gguf --name torenia-4b` writes `torenia-4b-Q8_0.gguf`.
 
 ## Start it
 
@@ -37,9 +34,8 @@ instead of cut.
 The state is the question and the evidence collected so far, in the order it was shown; `number` is the
 position, from 1. The instruction and the two criteria below are torenia's reference wording
 (`torenia.records`), the one `torenia check gguf` uses to check a served file against the Transformers export.
-The model was trained on many wordings of the same question, none of them this one, and the model card's
-evaluation asked its states with nine other wordings, written by a model that wrote no training text; this
-wording itself was not part of that evaluation. Any wording of the same meaning can be used. Write it in
+The model is trained on many wordings of the same question, none of them this one. Any wording of the same
+meaning can be used. Write it in
 Japanese; the model was trained on Japanese. Check the threshold with the wording you use, on your own search.
 
 ```bash
@@ -72,14 +68,12 @@ example):
 {"answers": {"sufficient": {"type": "noul", "noul": 0.98}}}
 ```
 
-Stop when `noul` reaches the threshold given in the [model card](https://huggingface.co/tkhshtsh0917/torenia-4b), and keep searching otherwise.
-The model card also says how the threshold was set; check it on your own search before relying on it
-([calibrate](calibrate.md)).
+Stop when `noul` reaches your stop threshold, and keep searching otherwise. Set the threshold on states from
+your own search ([calibrate](calibrate.md)).
 
 ## Only the stop decision is supported
 
 The endpoint also accepts `choice` and `score` questions, and the model answers them, but it was trained on
-the yes/no (`noul`) decision only. The model card reports how it did on the other types in its evaluation;
-they are not guaranteed.
+the yes/no (`noul`) decision only; its answers to the other types are not guaranteed.
 
 To check that a served file decides like the Transformers export it came from, see `torenia check gguf`.

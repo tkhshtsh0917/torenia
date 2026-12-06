@@ -6,7 +6,7 @@ validation.
 
 ## The published recipe
 
-The released model is four runs of the default recipe that differ only in the seed, averaged in weight space:
+The recipe is four runs of the default settings that differ only in the seed, averaged in weight space:
 
 ```bash
 for seed in 42 7 1 2; do

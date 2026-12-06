@@ -9,7 +9,7 @@ The steps that run a model (`synth evidence`, `synth verify`, `synth instruction
 repository does not pin: install torenia into the GPU machine's vLLM environment from the checkout
 (`pip install -e .`) and run them there without `uv run`. Each run's `manifest.json` records the model, its
 revision and the options (`synth evidence` also the versions of vLLM, PyTorch and Transformers); pin each model
-with `--revision`. The model card lists the models, revisions and options of the released model's data.
+with `--revision`.
 
 ## 1. Settings
 

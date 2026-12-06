@@ -4,24 +4,17 @@
 
 Stop-or-search decisions for Japanese retrieval agents, trained on synthetic data that records how every row was made, with tools to set the stop threshold on your own search.
 
-torenia is a small Japanese decision model for agentic search and RAG. Given a question and the evidence retrieved so far, it returns the probability that the evidence already satisfies every requirement of the question, so an agent can stop searching and answer, or keep searching.
+torenia makes a small Japanese decision model for agentic search and RAG. Given a question and the evidence retrieved so far, the model returns the probability that the evidence already satisfies every requirement of the question, so an agent can stop searching and answer, or keep searching.
 
-## Quick start
+## Status
 
-The model is on Hugging Face: [tkhshtsh0917/torenia-4b](https://huggingface.co/tkhshtsh0917/torenia-4b). Its model card gives the stop threshold, how it was set and how the model was evaluated. Serve the GGUF with llama.cpp (build it as in [docs/guides/serve.md](docs/guides/serve.md)) and ask it with the request shown there:
-
-```bash
-hf download tkhshtsh0917/torenia-4b torenia-4b-Q8_0.gguf --local-dir .
-llama-server -m torenia-4b-Q8_0.gguf -c 8192 --parallel 1 --flash-attn on --no-context-shift --port 8099
-```
-
-Stop when the returned probability reaches the threshold of the model card, and check that threshold on your own search ([docs/guides/calibrate.md](docs/guides/calibrate.md)). The rest of this README is about the code that made the model.
+No trained model is published yet. The first candidate made with this code was not released, because it did not meet every check that was fixed before its evaluation. This repository holds the code and the recipe: [make the synthetic data](docs/guides/synthesize.md), [train](docs/guides/train.md), [average and export to GGUF](docs/guides/export.md), [serve the GGUF with llama.cpp](docs/guides/serve.md), and [set the stop threshold on your own search](docs/guides/calibrate.md).
 
 ## Design
 
 - **Task:** evidence sufficiency as a yes/no (`noul`) decision, made after a search has started: stop and answer, or keep searching. Whether to search at all is left to the agent or RAG pipeline.
 - **Model:** Qwen3.5-4B with a LoRA adapter and a head over option codes, trained with this repository's training loop (adapted from [saihai](https://github.com/hotchpotch/saihai); saihai is not a dependency).
-- **Serving:** a GGUF file for [llama.cpp](https://github.com/ggml-org/llama.cpp)'s native `/v1/systemone` endpoint. The prompt template and a temperature are stored in the file's metadata. `torenia export gguf` writes the temperature of the export, which is 1 from training; the [model card](https://huggingface.co/tkhshtsh0917/torenia-4b) gives the recommended stop threshold and how it was set, and `torenia calibrate` fits a temperature and a threshold on your own labelled states.
+- **Serving:** a GGUF file for [llama.cpp](https://github.com/ggml-org/llama.cpp)'s native `/v1/systemone` endpoint. The prompt template and a temperature are stored in the file's metadata. `torenia export gguf` writes the temperature of the export, which is 1 from training, and `torenia calibrate` fits a temperature and a stop threshold on your own labelled states.
 - **Data:** every training row is synthetic. A program draws a fictional setting (entities, facts, values), and self-hosted open-weight models write the question and the evidence from it. The fixed words of a setting, such as entity types and attribute names, come from tables that a coding agent drafted and the maintainer read and approved in full ([docs/vocabulary.md](docs/vocabulary.md), `torenia synth vocabulary`). Labels come from how each row was constructed, and two other models point at defects. No question, evidence text, instruction or label is written by a hosted model API.
 - **Evaluation:** `torenia score` reports the stop decision on a held-out synthetic split, with an exact one-sided upper bound on the false-stop rate. `torenia calibrate` and `torenia compare` read labelled states from real searches in the same record format; those states and their labels are made outside this repository.
 

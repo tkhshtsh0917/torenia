@@ -10,8 +10,8 @@ that the evidence already answers every requirement of the question. Start the s
     uv run python examples/ask_llama_server.py --state state.json --threshold T
 
 `--state` is a JSON file holding `question` and `evidence` (a list of `source`, `title` and `text`); without
-it a small made-up state is asked. `--threshold` is the stop threshold of the model card, or one you chose
-with `torenia calibrate`; without it the probability alone is printed. Needs only the standard library and
+it a small made-up state is asked. `--threshold` is a stop threshold you chose on
+your own search with `torenia calibrate`; without it the probability alone is printed. Needs only the standard library and
 this package.
 """
 

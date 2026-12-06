@@ -40,5 +40,4 @@ uv sync --locked --group model
 uv run python examples/decide_with_transformers.py --export RUN/export --device cpu --show-prompt
 ```
 
-`T` is the stop threshold of the [model card](https://huggingface.co/tkhshtsh0917/torenia-4b), or one you chose on your own search with
-[`torenia calibrate`](guides/calibrate.md).
+`T` is a stop threshold you chose on your own search with [`torenia calibrate`](guides/calibrate.md).
