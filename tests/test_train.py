@@ -1,0 +1,201 @@
+"""The training loop: its batching and schedule on any machine, and a run on a small random model.
+
+The run needs torch, transformers (with Qwen3.5), tokenizers, peft and accelerate, and is skipped where
+one is absent.
+"""
+
+from __future__ import annotations
+
+import json
+import random
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from torenia.training import train
+
+
+def example(i: int, group: str, sufficient: bool, length: int = 10) -> dict[str, Any]:
+    p = 1.0 if sufficient else 0.0
+    return dict(id=f"e{i}", group=group, subset="s", input_ids=[0] * length, probabilities=[1 - p, p])
+
+
+def test_codebook_keeps_single_token_codes() -> None:
+    single = {"A": 1, "B": 2, "C": 3, "AB": 9}
+    codes, ids = train.codebook(lambda text: [single[text]] if text in single else [7, 8])
+    assert (codes, ids) == (["A", "B", "C", "AB"], [1, 2, 3, 9])
+
+    with pytest.raises(ValueError):
+        train.codebook(lambda text: [1])  # every code would share one token
+
+
+def test_schedule_and_validation_steps() -> None:
+    factors = [train.learning_rate_factor(step, 216, 0.05) for step in range(216)]
+    assert factors[0] == pytest.approx(0.1) and max(factors) == 1.0 and factors[9] == 1.0
+    assert factors[-1] == pytest.approx(0.2 + 0.8 * (1 - 205 / 206))
+    assert all(a >= b for a, b in zip(factors[10:], factors[11:], strict=False))
+
+    assert train.validation_steps(216, 10) == {22, 44, 65, 87, 108, 130, 152, 173, 195, 216}
+    assert train.validation_steps(3, 10) == {1, 2, 3}
+
+
+def test_length_batches_use_every_record_once_and_repeat_for_a_seed() -> None:
+    rows = [example(i, "g", True, length=i % 17 + 1) for i in range(301)]
+    batches = train.length_batches(rows, 2, 42)
+
+    assert sorted(r["id"] for b in batches for r in b) == sorted(r["id"] for r in rows)
+    assert [len(b) for b in batches].count(1) == 1  # the last block of 128 holds an odd number
+    assert batches == train.length_batches(rows, 2, 42) and batches != train.length_batches(rows, 2, 43)
+
+
+def test_group_batches_pair_sufficient_with_insufficient() -> None:
+    rows: list[dict[str, Any]] = []
+    for g, (yes, no) in enumerate([(2, 5), (3, 3), (1, 0), (0, 2), (4, 1)]):
+        rows += [example(len(rows) + k, f"g{g}", True) for k in range(yes)]
+        rows += [example(len(rows) + k, f"g{g}", False) for k in range(no)]
+
+    batches = train.group_batches(rows, 7)
+    assert sorted(r["id"] for b in batches for r in b) == sorted(r["id"] for r in rows)
+
+    mixed = [b for b in batches if len(b) == 2 and train.is_sufficient(b[0]) != train.is_sufficient(b[1])]
+    assert sum(b[0]["group"] == b[1]["group"] for b in mixed) == 2 + 3 + 0 + 0 + 1
+
+    # What is left in a group is paired inside it; only the odd ones out meet a record of another group.
+    across = [b for b in batches if len(b) == 2 and b[0]["group"] != b[1]["group"]]
+    assert len(across) <= 2 and batches == train.group_batches(rows, 7)
+
+
+def test_shuffled_evidence_renumbers_and_keeps_the_original() -> None:
+    inp: dict[str, Any] = dict(
+        state=dict(question="q", evidence=[dict(number=i + 1, text=f"t{i}") for i in range(6)]),
+        instructions="i",
+        type="noul",
+        options=[],
+    )
+    changed = train.shuffled_evidence(inp, random.Random(3))
+
+    assert [e["number"] for e in changed["state"]["evidence"]] == [1, 2, 3, 4, 5, 6]
+    assert sorted(e["text"] for e in changed["state"]["evidence"]) == [f"t{i}" for i in range(6)]
+    assert [e["text"] for e in changed["state"]["evidence"]] != [f"t{i}" for i in range(6)]
+    assert [e["text"] for e in inp["state"]["evidence"]] == [f"t{i}" for i in range(6)]
+
+
+def test_checked_refuses_other_questions() -> None:
+    good: dict[str, Any] = dict(
+        id="r",
+        input=dict(type="noul", options=[dict(label="false"), dict(label="true")]),
+        target=dict(probabilities=[0.3, 0.7]),
+    )
+    assert train.checked(good) is good
+
+    for bad in (
+        dict(good, input=dict(type="choice", options=good["input"]["options"])),
+        dict(good, input=dict(type="noul", options=[dict(label="true"), dict(label="false")])),
+        dict(good, target=dict(probabilities=[0.5, 0.6])),
+    ):
+        with pytest.raises(ValueError):
+            train.checked(bad)
+
+
+def tiny_base(directory: Path) -> None:
+    """A small random Qwen3.5 model with a character-level tokenizer and a chat template."""
+    torch = pytest.importorskip("torch")
+    transformers = pytest.importorskip("transformers")
+    tokenizers = pytest.importorskip("tokenizers")
+    pytest.importorskip("peft")
+    pytest.importorskip("accelerate")
+    if not hasattr(transformers, "Qwen3_5ForConditionalGeneration"):
+        pytest.skip("this transformers has no Qwen3.5")
+
+    characters = ["[UNK]", "[PAD]", *train.LETTERS, *'abcdefghijklmnopqrstuvwxyz0123456789 {}[]":,._<>']
+    vocabulary = {c: i for i, c in enumerate(characters)}
+    core = tokenizers.Tokenizer(tokenizers.models.WordLevel(vocabulary, unk_token="[UNK]"))
+    core.pre_tokenizer = tokenizers.pre_tokenizers.Split(tokenizers.Regex("."), behavior="isolated")
+    tokenizer = transformers.PreTrainedTokenizerFast(tokenizer_object=core, unk_token="[UNK]", pad_token="[PAD]")
+    tokenizer.chat_template = "{% for m in messages %}<{{ m.role }}>{{ m.content }}{% endfor %}{% if add_generation_prompt %}<answer>{% endif %}"
+
+    text = dict(
+        vocab_size=len(characters), hidden_size=32, intermediate_size=64, num_hidden_layers=4, num_attention_heads=4,
+        num_key_value_heads=2, head_dim=8, linear_key_head_dim=8, linear_value_head_dim=8, linear_num_key_heads=2,
+        linear_num_value_heads=4,
+    )  # fmt: skip
+    vision = dict(depth=1, hidden_size=16, intermediate_size=32, num_heads=2, out_hidden_size=32)
+
+    torch.manual_seed(0)
+    model = transformers.Qwen3_5ForConditionalGeneration(
+        transformers.Qwen3_5Config(text_config=text, vision_config=vision)
+    )
+    model.save_pretrained(directory)
+    tokenizer.save_pretrained(directory)
+
+
+def records(path: Path, groups: range) -> None:
+    rows = []
+    for g in groups:
+        for k, sufficient in enumerate((True, False, False)):
+            evidence = [dict(number=n + 1, text=f"fact {g} {n}") for n in range(3 if sufficient else 2)]
+            rows.append(
+                dict(
+                    id=f"g{g}:{k}",
+                    group_id=f"g{g}",
+                    parent_id=f"g{g}",
+                    subset="tiny",
+                    input=dict(
+                        state=dict(question=f"what is {g}", evidence=evidence),
+                        instructions="is it enough",
+                        type="noul",
+                        options=[dict(label="false", description="no"), dict(label="true", description="yes")],
+                    ),
+                    target=dict(probabilities=[0.0, 1.0] if sufficient else [1.0, 0.0]),
+                )
+            )
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+
+
+def test_a_run_trains_scores_and_exports(tmp_path: Path) -> None:
+    from torenia import decision
+
+    tiny_base(tmp_path / "base")
+    records(tmp_path / "train.jsonl", range(8))
+    records(tmp_path / "dev.jsonl", range(8, 11))
+
+    recipe = train.Recipe(
+        model_id=str(tmp_path / "base"), rank=4, alpha=8, learning_rate=5e-3, head_learning_rate=5e-3,
+        gradient_accumulation=2, epochs=3, group_batches=True, pair_weight=1.0, pair_margin=2.0,
+        shuffle_evidence=0.5, average_from=(0.5, 0.75),
+    )  # fmt: skip
+    summary = train.train(
+        recipe, tmp_path / "train.jsonl", tmp_path / "dev.jsonl", tmp_path / "run",
+        predict=[tmp_path / "dev.jsonl"], predict_at=[0.0, 0.5], export=True, device="cpu",
+    )  # fmt: skip
+
+    run = tmp_path / "run"
+    assert summary["steps"] == 18 and summary["averaged_steps"] == dict(average50=9, average75=5)
+    assert summary["scored_at_steps"] == [0, 9]
+    assert all(len(b) == 2 for b in json.loads((run / "batch-ids.json").read_text()))
+
+    # The exports decide like the model that was in memory, for the last step and for the average.
+    dev = {r["id"]: r for r in map(json.loads, (tmp_path / "dev.jsonl").read_text().splitlines())}
+    for tag, export in (("last", "export"), ("average50", "export-average50"), ("average75", "export-average75")):
+        model = decision.DecisionModel(run / export, device="cpu")
+        assert "vision_config" not in json.loads((run / export / "config.json").read_text())
+
+        for line in (run / f"dev.{tag}.pred.jsonl").read_text().splitlines():
+            scored = json.loads(line)
+            assert model.predict(dev[scored["id"]]["input"])["probabilities"][1] == pytest.approx(scored["p"], abs=1e-5)
+
+    last = [json.loads(line)["p"] for line in (run / "dev.last.pred.jsonl").read_text().splitlines()]
+    half = [json.loads(line)["p"] for line in (run / "dev.average50.pred.jsonl").read_text().splitlines()]
+    quarter = [json.loads(line)["p"] for line in (run / "dev.average75.pred.jsonl").read_text().splitlines()]
+    assert last != half and half != quarter
+
+    # Scoring on the way moves the decisions and leaves the training as it is.
+    before = [json.loads(line)["p"] for line in (run / "dev.step0.pred.jsonl").read_text().splitlines()]
+    midway = [json.loads(line)["p"] for line in (run / "dev.step9.pred.jsonl").read_text().splitlines()]
+    assert before != midway and midway != last
+    plain = train.train(recipe, tmp_path / "train.jsonl", tmp_path / "dev.jsonl", tmp_path / "plain", device="cpu")
+    assert (plain["loss_first"], plain["loss_last"]) == (summary["loss_first"], summary["loss_last"])
+
+    with pytest.raises(ValueError):  # a record of the validation file must not be trained on
+        train.train(recipe, tmp_path / "dev.jsonl", tmp_path / "dev.jsonl", tmp_path / "again", device="cpu")
