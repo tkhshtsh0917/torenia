@@ -1,0 +1,44 @@
+# Examples
+
+The scripts in [`examples/`](https://github.com/tkhshtsh0917/torenia/tree/main/examples) are short and
+complete; each says in its first lines what it shows and how to run it.
+
+## Ask a running server
+
+`ask_llama_server.py` sends one state to llama-server's `/v1/systemone` (see [serve](guides/serve.md)) and
+prints the probability that the evidence answers the question, and the decision at `--threshold`:
+
+```bash
+uv run python examples/ask_llama_server.py --threshold T
+uv run python examples/ask_llama_server.py --state state.json --threshold T
+```
+
+A state file holds `question` and `evidence`, a list of snippets with `source`, `title` and `text`, in the
+order they were shown. The script numbers them from 1 and adds the instruction and the two criteria.
+
+## Put it into a search loop
+
+`search_loop.py` searches, adds the next result to the evidence, and asks the model, until the probability
+reaches the threshold or `--rounds` searches were made. The search is a stand-in over three made-up pages, the
+first of which does not answer the question:
+
+```text
+round 1: + 青谷市の図書館、改修へ  probability …  go on
+round 2: + 市立図書館の沿革  probability …  stop
+```
+
+Replace `search` with your own retrieval. `--export` asks a Transformers export instead of a server.
+
+## Without llama.cpp
+
+`decide_with_transformers.py` loads an export with `torenia.decision.DecisionModel`, renders the prompt as in
+training (`--show-prompt` prints it), and reads the probabilities of `false` and `true` from one forward pass.
+It needs the `model` dependency group:
+
+```bash
+uv sync --locked --group model
+uv run python examples/decide_with_transformers.py --export RUN/export --device cpu --show-prompt
+```
+
+`T` is the stop threshold of the [model card](https://huggingface.co/tkhshtsh0917/torenia-4b), or one you chose on your own search with
+[`torenia calibrate`](guides/calibrate.md).

@@ -1,0 +1,85 @@
+# Serve the model with llama.cpp
+
+The GGUF files carry the prompt template and a temperature in their metadata, and llama.cpp's server answers
+the decision on its native `/v1/systemone` endpoint. No Python is needed at serving time.
+
+## Build the server
+
+Use the llama.cpp commit the endpoint and the metadata keys were checked against (also named in
+[NOTICE.md](https://github.com/tkhshtsh0917/torenia/blob/main/NOTICE.md)). Add llama.cpp's own CMake options for
+your GPU, such as `-DGGML_CUDA=ON`; without them it builds for the CPU (and Metal on a Mac).
+
+```bash
+git clone https://github.com/ggml-org/llama.cpp
+cd llama.cpp && git checkout 1014775c8a10e52d2cc3189a13d3b9437fa0213c
+cmake -B build && cmake --build build --target llama-server -j
+```
+
+## Get the model
+
+The GGUF and the [model card](https://huggingface.co/tkhshtsh0917/torenia-4b) are on Hugging Face:
+
+```bash
+hf download tkhshtsh0917/torenia-4b torenia-4b-Q8_0.gguf --local-dir .
+```
+
+## Start it
+
+```bash
+build/bin/llama-server -m torenia-4b-Q8_0.gguf -c 8192 --parallel 1 --flash-attn on --no-context-shift --port 8099
+```
+
+`-c 8192` is the longest input the model was trained on. With `--no-context-shift`, a longer input is refused
+instead of cut.
+
+## Ask whether to stop
+
+The state is the question and the evidence collected so far, in the order it was shown; `number` is the
+position, from 1. The instruction and the two criteria below are torenia's reference wording
+(`torenia.records`), the one `torenia check gguf` uses to check a served file against the Transformers export.
+The model was trained on many wordings of the same question, none of them this one, and the model card's
+evaluation asked its states with nine other wordings, written by a model that wrote no training text; this
+wording itself was not part of that evaluation. Any wording of the same meaning can be used. Write it in
+Japanese; the model was trained on Japanese. Check the threshold with the wording you use, on your own search.
+
+```bash
+curl -s http://127.0.0.1:8099/v1/systemone -H 'Content-Type: application/json' -d @- <<'JSON'
+{
+  "state": {
+    "question": "青谷市立図書館の開館年は？",
+    "evidence": [
+      {"number": 1, "source": "aoya-city.example", "title": "市立図書館の沿革", "text": "青谷市立図書館は1987年に開館した。"}
+    ]
+  },
+  "questions": {
+    "sufficient": {
+      "type": "noul",
+      "instructions": "検索で集めた根拠（evidence）だけを使って、質問（question）のすべての要件に答えられるかを判定してください。根拠に書かれていない知識で補ってはいけません。",
+      "criteria": {
+        "false": "答えられない。必要な情報が欠けている、対象・条件・時点が質問と食い違う、または根拠どうしが矛盾しているので、検索を続ける。",
+        "true": "答えられる。質問のすべての要件が根拠の記述で直接裏付けられているので、検索を止めて回答してよい。"
+      }
+    }
+  }
+}
+JSON
+```
+
+The answer holds the probability that the evidence already answers the question (the value here is only an
+example):
+
+```json
+{"answers": {"sufficient": {"type": "noul", "noul": 0.98}}}
+```
+
+Stop when `noul` reaches the threshold given in the [model card](https://huggingface.co/tkhshtsh0917/torenia-4b), and keep searching otherwise.
+The model card also says how the threshold was set; check it on your own search before relying on it
+([calibrate](calibrate.md)).
+
+## Only the stop decision is supported
+
+The endpoint also accepts `choice` and `score` questions, and the model answers them, but it was trained on
+the yes/no (`noul`) decision only. The model card reports how it did on the other types in its evaluation;
+they are not guaranteed.
+
+To check that a served file decides like the Transformers export it came from, see `torenia check gguf`.
