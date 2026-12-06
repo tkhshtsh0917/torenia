@@ -1,0 +1,38 @@
+# Installed by `mise run setup`. Every hook runs a tool pinned by uv.lock or mise.toml, so the hooks
+# check the same way on every machine. `mise run check` runs the same checks on the whole tree.
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-format
+        name: ruff format
+        entry: uv run --frozen --no-sync ruff format
+        language: system
+        types: [python]
+
+      - id: ruff-check
+        name: ruff check
+        entry: uv run --frozen --no-sync ruff check --fix
+        language: system
+        types: [python]
+
+      - id: mypy
+        name: mypy
+        entry: uv run --frozen --no-sync mypy
+        language: system
+        types: [python]
+        pass_filenames: false
+
+      - id: pytest
+        name: pytest
+        entry: uv run --frozen --no-sync pytest -q
+        language: system
+        types: [python]
+        pass_filenames: false
+
+      - id: betterleaks
+        name: betterleaks (staged changes)
+        entry: >-
+          mise exec -- betterleaks git --pre-commit --staged --redact=100 --no-banner --validation=false
+          --exit-code=1
+        language: system
+        pass_filenames: false

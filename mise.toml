@@ -1,0 +1,51 @@
+# mise pins uv and Betterleaks; uv owns Python as declared in .python-version.
+[tools]
+uv = "0.13.6"
+betterleaks = "1.10.1"
+
+[tasks.setup]
+description = "Install the locked development environment and the Git hooks"
+run = [
+  "uv sync --locked --group docs",
+  "uv run --frozen --no-sync pre-commit install",
+]
+
+[tasks.format]
+run = "uv run --frozen --no-sync ruff format ."
+
+[tasks.lint]
+run = [
+  "uv run --frozen --no-sync ruff format --check .",
+  "uv run --frozen --no-sync ruff check .",
+]
+
+[tasks.typecheck]
+run = "uv run --frozen --no-sync mypy"
+
+[tasks.test]
+run = "uv run --frozen --no-sync pytest -q"
+
+[tasks.test-all]
+description = "Every test, the model and training tests included, on CPU: installs the train group, fails on a skip"
+run = [
+  "uv sync --locked --group docs --group train",
+  "TORENIA_REQUIRE_ALL_TESTS=1 uv run --frozen --no-sync pytest -q -rs",
+]
+
+[tasks.secrets]
+description = "Scan the tracked files and the Git history with the pinned Betterleaks"
+run = "uv run --frozen --no-sync python scripts/check_secrets.py"
+
+[tasks.docs]
+description = "Build the documentation site into site/, failing on a broken link or anchor"
+run = "uv run --frozen --no-sync zensical build --clean --strict"
+
+[tasks.check]
+description = "Every check, on the whole tree: those the Git hooks run, and the documentation build"
+run = [
+  "mise run lint",
+  "mise run typecheck",
+  "mise run test",
+  "mise run docs",
+  "mise run secrets",
+]

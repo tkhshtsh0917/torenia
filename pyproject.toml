@@ -1,0 +1,92 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "torenia"
+version = "0.1.0"
+description = "A commercially usable Japanese stop-or-search decision model for search agents"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE.md"]
+requires-python = ">=3.11"
+# The CPU side of the pipeline (settings, states, acceptance, records, scoring, calibration) uses the standard
+# library only. The repository is used from a checkout and not published on PyPI; the other parts come from the
+# dependency groups below. Generation and verification (vLLM on a GPU machine) are set up separately; see README.md.
+dependencies = []
+
+[project.scripts]
+torenia = "torenia.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.17", "mypy>=2.3", "pre-commit>=4", { include-group = "checks" }]
+# `torenia check shortcuts`, the check of the data before training (a character n-gram model).
+checks = ["scikit-learn>=1.5"]
+# The documentation site (`mise run docs`).
+docs = ["zensical>=0.1.5,<0.2"]
+# The GPU side: prediction with Transformers, merging and the GGUF export
+# (`uv sync --locked --group model`). The versions are those the model was trained with.
+model = [
+  "torch==2.10.0",
+  "transformers==5.17.0",
+  "tokenizers>=0.23,<0.24",
+  "safetensors>=0.8,<1",
+  "accelerate>=1.0,<2",
+]
+# Training (`torenia train`): the model group, plus the LoRA library and the linear-attention kernel.
+train = [
+  { include-group = "model" },
+  "peft==0.21.2",
+  "kernels==0.16.0",
+  "einops>=0.8,<1",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["torenia*"]
+
+[tool.setuptools.package-data]
+torenia = ["py.typed", "synth/vocabulary.approved.json", "export/templates/*", "export/native/*"]
+
+[tool.uv.sources]
+# On Linux, the CUDA 13.0 build the model was trained with. Elsewhere, PyPI's build.
+torch = [{ index = "torch-cu130", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "torch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["torenia", "selfcheck"]
+
+[tool.mypy]
+files = ["src/torenia", "tests", "scripts", "examples", "assets/scripts"]
+mypy_path = ["src", "tests", "examples"]
+# The development environment (.python-version); ruff keeps the syntax at 3.11.
+python_version = "3.12"
+check_untyped_defs = true
+disallow_untyped_defs = true
+warn_unused_ignores = true
+no_implicit_optional = true
+follow_imports = "silent"
+
+[[tool.mypy.overrides]]
+# Installed only where they are used (the GPU runtime), or untyped.
+module = [
+  "gguf.*", "huggingface_hub.*", "safetensors.*", "sklearn.*",
+  "kernels.*", "peft.*", "tokenizers.*", "torch.*", "transformers.*", "vllm.*",
+]
+ignore_missing_imports = true
+follow_imports = "skip"
