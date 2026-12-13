@@ -1,6 +1,4 @@
-![torenia: stop-or-search decisions for Japanese search agents](assets/social-preview.png)
-
-# torenia
+# ![torenia](assets/wordmark.svg)
 
 Stop-or-search decisions for Japanese retrieval agents, trained on synthetic data that records how every row was made, with tools to set the stop threshold on your own search.
 
