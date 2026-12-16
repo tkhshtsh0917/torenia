@@ -48,7 +48,6 @@ def prompt_contract(tokenizer: Any, recipe: Recipe, codes: list[str], ids: list[
     prefix, suffix = text.split(marker)
 
     return dict(
-        model_id=recipe.model_id + "-saihai",  # the name saihai gives its exports; kept so exports stay identical
         base=dict(model_id=recipe.model_id, revision=recipe.revision, model_type="qwen3_5"),
         codes=codes,
         code_token_ids=ids,

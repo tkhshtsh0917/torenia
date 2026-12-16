@@ -83,7 +83,7 @@ contract `decision-inference.json`, which fixes what training fixed:
 | `max_input_tokens` | the longest input; a longer one is refused, never cut |
 | `temperature` | 1 from training; `torenia calibrate` fits another |
 | `tokenizer_file`, `vocab_size` | the tokenizer and the size of the vocabulary |
-| `model_id`, `base` | `<base Hub ID>-saihai`, the name saihai's exports carry (kept so that the exports are the same), and the base model's Hub ID and revision |
+| `base` | the base model's Hub ID and revision. Exports made before 2026-12-16 also carry `model_id`, `<base Hub ID>-saihai`, a name saihai's exports carry; it names no published model, nothing reads it, and it is no longer written |
 | `training_max_input_tokens`, `serialization`, `max_score_levels` | the same limit as seen in training, how numbers in the input JSON are written (6 significant digits), and the most levels a score question may have |
 
 ## The GGUF (`torenia export gguf`)

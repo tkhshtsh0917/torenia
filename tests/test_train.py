@@ -180,6 +180,8 @@ def test_a_run_trains_scores_and_exports(tmp_path: Path) -> None:
     for tag, export in (("last", "export"), ("average50", "export-average50"), ("average75", "export-average75")):
         model = decision.DecisionModel(run / export, device="cpu")
         assert "vision_config" not in json.loads((run / export / "config.json").read_text())
+        # The contract names the base model only: no name is made up for the export itself.
+        assert "model_id" not in model.contract and model.contract["base"]["model_id"] == recipe.model_id
 
         for line in (run / f"dev.{tag}.pred.jsonl").read_text().splitlines():
             scored = json.loads(line)
