@@ -3,11 +3,17 @@
 The GGUF files carry the prompt template and a temperature in their metadata, and llama.cpp's server answers
 the decision on its native `/v1/systemone` endpoint. No Python is needed at serving time.
 
-## Build the server
+## Get the server
 
-Use the llama.cpp commit the endpoint and the metadata keys were checked against (also named in
-[NOTICE.md](https://github.com/tkhshtsh0917/torenia/blob/main/NOTICE.md)). Add llama.cpp's own CMake options for
-your GPU, such as `-DGGML_CUDA=ON`; without them it builds for the CPU (and Metal on a Mac).
+Homebrew's llama.cpp has the endpoint (checked on an Apple Silicon Mac, see below):
+
+```bash
+brew install llama.cpp
+```
+
+To build the server yourself, use the llama.cpp commit the endpoint and the metadata keys were checked against
+(also named in [NOTICE.md](https://github.com/tkhshtsh0917/torenia/blob/main/NOTICE.md)). Add llama.cpp's own CMake
+options for your GPU, such as `-DGGML_CUDA=ON`; without them it builds for the CPU (and Metal on a Mac).
 
 ```bash
 git clone https://github.com/ggml-org/llama.cpp
@@ -15,9 +21,11 @@ cd llama.cpp && git checkout 1014775c8a10e52d2cc3189a13d3b9437fa0213c
 cmake -B build && cmake --build build --target llama-server -j
 ```
 
-The released model was also checked on a later commit, `3f4c934b9534bc311f8cc3ed8259e6c58455ac91` (2026-12-16): on
-436 development states its decisions at the threshold are the same, and its scores differ from this commit's by
-at most 0.005. A newer build is expected to work as well; if it does not, use the commit above.
+The released model was also checked on two later builds: the commit `3f4c934b9534bc311f8cc3ed8259e6c58455ac91`
+(2026-12-16), and Homebrew's llama.cpp on an Apple Silicon Mac (2026-12-17; its `llama-server --version` says
+1.2.0, build 13368, commit `7b923e60a`). On 436 development states, each gives the same decisions at the threshold
+as the commit above, and scores that differ from that commit's by at most 0.005. A newer build is expected to work
+as well; if it does not, build the commit above.
 
 ## Get the model
 
@@ -31,8 +39,10 @@ hf download tkhshtsh0917/torenia-4B-GGUF torenia-4b-Q8_0.gguf --local-dir .
 ## Start it
 
 ```bash
-build/bin/llama-server -m torenia-4b-Q8_0.gguf -c 8192 --parallel 1 --flash-attn on --no-context-shift --port 8099
+llama-server -m torenia-4b-Q8_0.gguf -c 8192 --parallel 1 --flash-attn on --no-context-shift --port 8099
 ```
+
+From your own build, the server is `build/bin/llama-server`.
 
 `-hf tkhshtsh0917/torenia-4B-GGUF:Q8_0` in place of `-m torenia-4b-Q8_0.gguf` downloads the file and starts it in
 one step.

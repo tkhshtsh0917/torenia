@@ -30,7 +30,7 @@ is checked.
 
     ---
 
-    Build llama.cpp's server, start it with the GGUF, and send a question with its evidence to the
+    Install or build llama.cpp's server, start it with the GGUF, and send a question with its evidence to the
     `/v1/systemone` endpoint. No Python is needed at serving time.
 
     [:octicons-arrow-right-24: Serve it with llama.cpp](guides/serve.md)
