@@ -76,6 +76,16 @@ uv run torenia synth settings --seed pilot --count 60 --output settings.jsonl
 - `tests/`: CPU checks of the pipeline. `scripts/`: one split of synthetic data, the command reference of the
   documentation, and the secret scan.
 
+## Acknowledgements
+
+torenia builds on the work of others, with thanks to their authors:
+
+- **[SearchJev](https://arxiv.org/abs/2610.05107)** (Cao et al., "SearchJev: A Fast and Calibrated System-1 Model for Search Agents"): the idea of a small, calibrated model that makes a search agent's short decisions, and the task design and the calibration ideas torenia follows. torenia uses none of SearchJev's weights, data or code.
+- **[saihai](https://github.com/hotchpotch/saihai)** (Apache License 2.0): the prompt format, the readout of the candidate codes, the training loop and the way the decision metadata is put into a GGUF are adapted from it, and its chat template for the decision endpoint is used unchanged. [NOTICE.md](NOTICE.md) lists the adapted parts.
+- **[llama.cpp](https://github.com/ggml-org/llama.cpp)** (MIT License): its server's `/v1/systemone` endpoint serves the model.
+- **[Qwen3.5](https://huggingface.co/Qwen/Qwen3.5-4B)** (Apache License 2.0): the base model, and the base of the released model's teacher. NOTICE.md lists the other models that write and check the training data.
+- **[Wikidata](https://www.wikidata.org/)** (CC0): the facts of the released model's training states about real entities.
+
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE), and [NOTICE.md](NOTICE.md) for the code adapted from saihai.
