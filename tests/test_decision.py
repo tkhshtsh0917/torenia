@@ -80,6 +80,15 @@ def test_render_refuses_inputs_the_model_was_not_trained_on() -> None:
         decision.render(noul(), contract(codes=["A"], code_token_ids=[10]))
 
 
+def test_read_contract_reads_the_earlier_file_name_when_the_new_one_is_absent(tmp_path: Path) -> None:
+    (tmp_path / "decision-inference.json").write_text(json.dumps(contract(max_input_tokens=7)), encoding="utf-8")
+    assert decision.read_contract(tmp_path)["max_input_tokens"] == 7
+
+    (tmp_path / decision.CONTRACT).write_text(json.dumps(contract(max_input_tokens=9)), encoding="utf-8")
+    assert decision.CONTRACT == "decision_inference.json"
+    assert decision.read_contract(tmp_path)["max_input_tokens"] == 9
+
+
 def test_decision_metadata_for_the_endpoint() -> None:
     metadata = gguf.decision_metadata(contract(), "qwen35")
     template = metadata.pop("tokenizer.chat_template.systemone")

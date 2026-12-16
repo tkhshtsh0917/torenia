@@ -1,7 +1,7 @@
 """The decision model without any other library around it: its prompt, and its probabilities from Transformers.
 
 An export directory holds the model (`config.json`, `model.safetensors`), the tokenizer (`tokenizer.json`)
-and the contract `decision-inference.json`. The contract fixes what training fixed: the text before and
+and the contract `decision_inference.json`. The contract fixes what training fixed: the text before and
 after the question (`prompt_prefix`, `prompt_suffix`), the candidate codes and their token IDs, and the
 longest input in tokens. A decision is one forward pass: the prompt ends where the answer code would be
 written, and the probabilities are the softmax over the output-head rows of the candidate codes.

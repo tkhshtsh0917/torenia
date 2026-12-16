@@ -1,7 +1,7 @@
 # Average the seeds and export to GGUF
 
 A training run with `--export` writes a text-only export: the base model with the trained change merged in,
-the head in the output rows of the code tokens, the tokenizer, and the contract (`decision-inference.json`)
+the head in the output rows of the code tokens, the tokenizer, and the contract (`decision_inference.json`)
 that records the prompt format and the codes. These steps turn the exports of several seeds into the files
 llama.cpp serves.
 

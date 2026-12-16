@@ -9,7 +9,9 @@ from typing import Any
 
 Json = dict[str, Any]
 
-CONTRACT = "decision-inference.json"
+CONTRACT = "decision_inference.json"
+EARLIER_CONTRACT = "decision-inference.json"
+"""The name of the contract in exports made before 2026-12-16; still read, never written."""
 PROMPT_VERSION = "saihai-pplx-json-v1"
 KINDS = ("choice", "noul", "score")
 
@@ -81,7 +83,11 @@ def read_contract(directory: Path) -> Json:
     Raises:
         ValueError: if the contract uses another prompt format than the one this file renders.
     """
-    contract: Json = json.loads((directory / CONTRACT).read_text(encoding="utf-8"))
+    path = directory / CONTRACT
+    if not path.exists() and (directory / EARLIER_CONTRACT).exists():
+        path = directory / EARLIER_CONTRACT
+
+    contract: Json = json.loads(path.read_text(encoding="utf-8"))
     if contract["prompt_version"] != PROMPT_VERSION:
         raise ValueError(f"prompt format {contract['prompt_version']!r} is not {PROMPT_VERSION!r}")
 

@@ -73,7 +73,8 @@ One line per record: `{"id": "...", "p": 0.93}`, the probability of `true` at te
 ## The export (`torenia train`, `torenia average`)
 
 A directory loadable with Transformers (`config.json`, `model.safetensors`, `tokenizer.json`), plus the
-contract `decision-inference.json`, which fixes what training fixed:
+contract `decision_inference.json` (`decision-inference.json` in exports made before 2026-12-16, which are still
+read), which fixes what training fixed:
 
 | Key | What it fixes |
 | --- | --- |

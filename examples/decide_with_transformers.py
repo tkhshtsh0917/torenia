@@ -2,7 +2,7 @@
 """Make the stop decision with a Transformers export, without llama.cpp: the prompt, then one forward pass.
 
 `torenia.decision.DecisionModel` renders the prompt exactly as in training (the contract in the export's
-`decision-inference.json`), runs the model once, and reads the probabilities from the output-head rows of
+`decision_inference.json`), runs the model once, and reads the probabilities from the output-head rows of
 the candidate codes. A served GGUF of the same export gives the same probabilities up to quantization
 (`torenia check gguf` checks this). Needs the `model` dependency group (torch, transformers, tokenizers):
 
@@ -27,7 +27,7 @@ from torenia.decision import DecisionModel
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
-    parser.add_argument("--export", type=Path, required=True, help="export directory (decision-inference.json)")
+    parser.add_argument("--export", type=Path, required=True, help="export directory (decision_inference.json)")
     parser.add_argument("--device", default="cuda")
     parser.add_argument("--state", type=Path, help="JSON file with `question` and `evidence`")
     parser.add_argument("--show-prompt", action="store_true", help="print the prompt the model reads")
