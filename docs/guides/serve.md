@@ -15,6 +15,10 @@ cd llama.cpp && git checkout 1014775c8a10e52d2cc3189a13d3b9437fa0213c
 cmake -B build && cmake --build build --target llama-server -j
 ```
 
+The released model was also checked on a later commit, `3f4c934b9534bc311f8cc3ed8259e6c58455ac91` (2026-12-16): on
+436 development states its decisions at the threshold are the same, and its scores differ from this commit's by
+at most 0.005. A newer build is expected to work as well; if it does not, use the commit above.
+
 ## Get the model
 
 The GGUF files are in [tkhshtsh0917/torenia-4B-GGUF](https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF), and the
@@ -29,6 +33,9 @@ hf download tkhshtsh0917/torenia-4B-GGUF torenia-4b-Q8_0.gguf --local-dir .
 ```bash
 build/bin/llama-server -m torenia-4b-Q8_0.gguf -c 8192 --parallel 1 --flash-attn on --no-context-shift --port 8099
 ```
+
+`-hf tkhshtsh0917/torenia-4B-GGUF:Q8_0` in place of `-m torenia-4b-Q8_0.gguf` downloads the file and starts it in
+one step.
 
 `-c 8192` is the longest input the model was trained on. With `--no-context-shift`, a longer input is refused
 instead of cut.

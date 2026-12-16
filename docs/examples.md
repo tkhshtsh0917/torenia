@@ -40,5 +40,12 @@ uv sync --locked --group model
 uv run python examples/decide_with_transformers.py --export RUN/export --device cpu --show-prompt
 ```
 
+For the released model, download its weights and pass that folder as the export:
+
+```bash
+hf download tkhshtsh0917/torenia-4B --local-dir torenia-4B
+uv run python examples/decide_with_transformers.py --export torenia-4B --device cuda
+```
+
 `T` is the stop threshold of the [model card](https://huggingface.co/tkhshtsh0917/torenia-4B), or one you chose on your own search with
 [`torenia calibrate`](guides/calibrate.md).

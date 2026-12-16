@@ -9,11 +9,10 @@ torenia is a small Japanese decision model for agentic search and RAG. Given a q
 The model is on Hugging Face: [tkhshtsh0917/torenia-4B](https://huggingface.co/tkhshtsh0917/torenia-4B) (the weights for Transformers), and its GGUF files are in [tkhshtsh0917/torenia-4B-GGUF](https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF). The model card gives the stop threshold, how it was set and how the model was evaluated. Serve the GGUF with llama.cpp (build it as in [docs/guides/serve.md](docs/guides/serve.md)) and ask it with the request shown there:
 
 ```bash
-hf download tkhshtsh0917/torenia-4B-GGUF torenia-4b-Q8_0.gguf --local-dir .
-llama-server -m torenia-4b-Q8_0.gguf -c 8192 --parallel 1 --flash-attn on --no-context-shift --port 8099
+llama-server -hf tkhshtsh0917/torenia-4B-GGUF:Q8_0 -c 8192 --parallel 1 --flash-attn on --no-context-shift --port 8099
 ```
 
-Stop when the returned probability reaches the threshold of the model card, and check that threshold on your own search ([docs/guides/calibrate.md](docs/guides/calibrate.md)). The rest of this README is about the code that made the model.
+Stop when the returned probability reaches the threshold of the model card, and check that threshold on your own search ([docs/guides/calibrate.md](docs/guides/calibrate.md)). The rest of this README is about the code. Its default recipe makes a model of this kind; the released model was trained with this training loop on a larger mix of training data (targets from a teacher model, states without labels, synthetic verification records) that this repository does not build, as its model card describes.
 
 ## Design
 
@@ -51,7 +50,7 @@ The repository is a snapshot of research code, used from a checkout; it is not p
 | --- | --- | --- |
 | Settings, states, acceptance, records, scoring, calibration, tests | Any machine, CPU | This repository's uv project (`uv.lock`); `check shortcuts` needs the `checks` group, which `dev` includes |
 | Generation and verification (`torenia synth evidence`, `synth instructions`, `synth verify`) | One GPU with about 96 GB of memory | vLLM installed on the runtime; the versions used are recorded in each run's `manifest.json` |
-| Training, prediction with Transformers, averaging, the GGUF export and its parity check | One GPU (the published recipe peaks at about 35 GiB) | This repository's uv project with the `train` or `model` group, plus a llama.cpp checkout for the GGUF steps |
+| Training, prediction with Transformers, averaging, the GGUF export and its parity check | One GPU (the default recipe peaks at about 35 GiB) | This repository's uv project with the `train` or `model` group, plus a llama.cpp checkout for the GGUF steps |
 
 [mise](https://mise.jdx.dev/) pins uv and [Betterleaks](https://github.com/betterleaks/betterleaks) (`mise.toml`), and uv installs the locked Python environment:
 

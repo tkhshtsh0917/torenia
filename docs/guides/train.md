@@ -4,9 +4,11 @@ Training needs one GPU and the `train` dependency group (`uv sync --locked --gro
 records file made by `torenia records` from accepted, shaped rows, and a records file of a separate split for
 validation.
 
-## The published recipe
+## The default recipe
 
-The recipe is four runs of the default settings that differ only in the seed, averaged in weight space:
+The recipe is four runs of the default settings that differ only in the seed, averaged in weight space. The
+released model, [torenia-4B](https://huggingface.co/tkhshtsh0917/torenia-4B), uses these settings and this average
+on a larger training set, which its model card describes and this repository does not build:
 
 ```bash
 for seed in 42 7 1 2; do

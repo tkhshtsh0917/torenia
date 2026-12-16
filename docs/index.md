@@ -66,7 +66,7 @@ is checked.
 
     ---
 
-    The published recipe: a LoRA on Qwen3.5-4B and a head over the candidate codes, four seeds on one GPU,
+    The default recipe: a LoRA on Qwen3.5-4B and a head over the candidate codes, four seeds on one GPU,
     and what each run writes.
 
     [:octicons-arrow-right-24: Train the decision model](guides/train.md)
