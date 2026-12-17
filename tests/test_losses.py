@@ -80,3 +80,20 @@ def test_gradient_flows_and_is_bounded_for_confident_mistakes() -> None:
 def test_negative_weight_rejected() -> None:
     with pytest.raises(ValueError):
         make_loss(-0.1)
+
+
+@pytest.mark.parametrize("brier", [0.0, 0.5])
+def test_row_weights_multiply_both_terms_before_the_mean(brier: float) -> None:
+    logits, target, options = batch()
+    logits = logits.float().requires_grad_()
+    weights = torch.tensor([0.5, 1.0, 0.5, 1.0])
+    loss = make_loss(brier)
+    got, masked = loss(logits, target, options, weights)
+    expected = torch.stack(
+        [w * loss(logits[i : i + 1], target[i : i + 1], options[i : i + 1])[0] for i, w in enumerate(weights)]
+    ).mean()
+    torch.testing.assert_close(got, expected)
+    torch.testing.assert_close(torch.autograd.grad(got, logits)[0], torch.autograd.grad(expected, logits)[0])
+    assert torch.equal(masked, logits[:, :2])
+    with pytest.raises(ValueError, match="one weight per row"):
+        loss(logits, target, options, weights[:, None])

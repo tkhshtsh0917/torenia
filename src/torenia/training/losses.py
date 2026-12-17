@@ -27,30 +27,39 @@ class BrierLoss:
 
     brier_weight: float
 
-    def __call__(self, logits: Tensor, target: Tensor, options: Tensor) -> tuple[Tensor, Tensor]:
+    def __call__(
+        self, logits: Tensor, target: Tensor, options: Tensor, weights: Tensor | None = None
+    ) -> tuple[Tensor, Tensor]:
         """Return the loss and the masked logits.
 
         Args:
             logits: `[batch, codes]` logits of the candidate head.
             target: `[batch, width]` soft targets; `width` is the largest number of options in the batch.
             options: `[batch, width]` bool, true where a row has an option.
+            weights: optional `[batch]` multipliers for both terms. The denominator is the row count.
         """
         # Same masking and dtype as saihai's soft_ce, so weight 0 reproduces it exactly.
         masked = logits[:, : target.shape[1]].float().masked_fill(~options, -1e9)
         log_p = masked.log_softmax(-1)
-        ce = -(target * log_p).sum(-1).mean()
+        if weights is not None and weights.shape != (target.shape[0],):
+            raise ValueError("expected one weight per row")
+
+        def mean(values: Tensor) -> Tensor:
+            return values.mean() if weights is None else (weights * values).mean()
+
+        ce = -mean((target * log_p).sum(-1))
 
         if self.brier_weight == 0:
             return ce, masked
 
         p = log_p.exp()
-        brier = (((p - target) ** 2) * options).sum(-1).mean()
+        brier = mean((((p - target) ** 2) * options).sum(-1))
 
         return ce + self.brier_weight * brier, masked
 
 
 def make_loss(brier_weight: float) -> BrierLoss:
-    """The loss as a function `(logits, target, options) -> (loss, masked logits)`, the signature of saihai's `soft_ce`.
+    """The loss accepts optional per-row weights in addition to the arguments of saihai's `soft_ce`.
 
     Raises:
         ValueError: if `brier_weight` is negative.

@@ -30,6 +30,19 @@ head over the candidate codes that starts as the base model's output rows of tho
 that average next to the last step. `--export` writes the text-only export that `torenia average` and
 `torenia export gguf` read; see [export](export.md).
 
+## Adjusting the recipe
+
+`--learning-rate` sets the LoRA rate. Use `--rank`, `--alpha` and `--lora-dropout` to change its rank,
+scaling numerator and dropout probability (defaults 32, 64 and 0). The candidate head has a separate
+`--head-learning-rate` (default 1e-4). Set it to 0 to freeze the initial code rows during training.
+`--max-length` sets the input token limit for training, scoring and the export. The run records which
+overlong inputs it excluded.
+
+`--pool-weight 0.5` halves the cross entropy and Brier contributions of training records whose metadata
+contains the key `pool`. Other rows keep weight 1. Each term is averaged over the number of rows, including
+when only one row remains in a batch. The default weight is 1 for all rows. Validation always reports
+unweighted cross entropy. The optional pair term is independent of these row weights.
+
 ## What a run writes
 
 - `config.json`, `data-receipt.json`, `implementation-receipt.json`: the recipe, the hashes of the data, and

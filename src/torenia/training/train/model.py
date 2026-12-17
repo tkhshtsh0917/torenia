@@ -69,9 +69,16 @@ def build_model(recipe: Recipe, token_ids: list[int], device: str) -> tuple[Any,
     from torch import nn
 
     backbone, head = language_model(recipe, token_ids, device)
+    if recipe.head_learning_rate == 0:
+        # Exclude head gradients from clipping while preserving gradients into the backbone.
+        head.requires_grad_(False)
     adapted = adapted_layers(backbone)
     lora = LoraConfig(
-        r=recipe.rank, lora_alpha=recipe.alpha, lora_dropout=0.0, target_modules=list(PROJECTIONS), bias="none"
+        r=recipe.rank,
+        lora_alpha=recipe.alpha,
+        lora_dropout=recipe.lora_dropout,
+        target_modules=list(PROJECTIONS),
+        bias="none",
     )
     backbone = get_peft_model(backbone, lora)
     if recipe.gradient_checkpointing:

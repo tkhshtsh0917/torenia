@@ -45,7 +45,11 @@ def accumulate(session: Session, chunk: list[list[Example]], loss_of: Any, order
         shown = shown_rows(session, rows, order)
         batch = collate(shown, session.pad, session.device)
         logits = logits_of(session.model, batch["input_ids"], batch["attention_mask"])
-        loss, masked = loss_of(logits, batch["target"], batch["options"])
+        if recipe.pool_weight == 1:
+            loss, masked = loss_of(logits, batch["target"], batch["options"])
+        else:
+            weights = batch["target"].new_tensor([recipe.pool_weight if r["pooled"] else 1.0 for r in shown])
+            loss, masked = loss_of(logits, batch["target"], batch["options"], weights)
         if recipe.pair_weight:
             extra = pair_term(masked, shown, recipe.pair_margin)
             if extra is not None:
@@ -94,8 +98,9 @@ def optimizer(session: Session) -> tuple[Any, list[float]]:
     model, recipe = session.model, session.recipe
     groups = [
         dict(params=[p for p in model.backbone.parameters() if p.requires_grad], lr=recipe.learning_rate),
-        dict(params=list(model.head.parameters()), lr=recipe.head_learning_rate),
     ]
+    if recipe.head_learning_rate:
+        groups.append(dict(params=list(model.head.parameters()), lr=recipe.head_learning_rate))
     opt = torch.optim.AdamW(groups, weight_decay=recipe.weight_decay)
 
     return opt, [g["lr"] for g in opt.param_groups]

@@ -80,6 +80,7 @@ def tokenize(rows: list[Record], tokenizer: Any, contract: Json, limit: int) -> 
                 id=row["id"],
                 group=row.get("group_id", row["id"]),
                 subset=row.get("subset", ""),
+                pooled=isinstance(row.get("metadata"), dict) and "pool" in row["metadata"],
                 input=row["input"],
                 input_ids=ids,
                 probabilities=row["target"]["probabilities"],

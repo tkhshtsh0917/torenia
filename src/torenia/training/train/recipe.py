@@ -60,3 +60,5 @@ class Recipe:
     pair_margin: float = 0.0
     shuffle_evidence: float = 0.0
     average_from: tuple[float, ...] = ()
+    lora_dropout: float = 0.0
+    pool_weight: float = 1.0

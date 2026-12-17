@@ -537,8 +537,11 @@ Train the decision model.
 
 ```text
 usage: torenia train [-h] --train TRAIN --validation VALIDATION --output OUTPUT [--seed SEED]
-                     [--fraction FRACTION] [--max-steps MAX_STEPS] [--brier BRIER]
-                     [--group-batches] [--pair-weight PAIR_WEIGHT] [--pair-margin PAIR_MARGIN]
+                     [--fraction FRACTION] [--max-steps MAX_STEPS] [--learning-rate LEARNING_RATE]
+                     [--rank RANK] [--alpha ALPHA] [--lora-dropout LORA_DROPOUT]
+                     [--head-learning-rate HEAD_LEARNING_RATE] [--max-length MAX_LENGTH]
+                     [--pool-weight POOL_WEIGHT] [--brier BRIER] [--group-batches]
+                     [--pair-weight PAIR_WEIGHT] [--pair-margin PAIR_MARGIN]
                      [--shuffle-evidence SHUFFLE_EVIDENCE] [--average-from [AVERAGE_FROM ...]]
                      [--predict [PREDICT ...]] [--predict-at [PREDICT_AT ...]] [--export]
                      [--model MODEL] [--revision REVISION] [--device DEVICE]
@@ -580,6 +583,18 @@ options:
   --seed SEED
   --fraction FRACTION   share of the training settings to use
   --max-steps MAX_STEPS
+  --learning-rate LEARNING_RATE
+                        LoRA learning rate
+  --rank RANK           LoRA rank
+  --alpha ALPHA         LoRA scaling numerator
+  --lora-dropout LORA_DROPOUT
+                        LoRA dropout probability
+  --head-learning-rate HEAD_LEARNING_RATE
+                        candidate head learning rate (0 freezes the head)
+  --max-length MAX_LENGTH
+                        input token limit
+  --pool-weight POOL_WEIGHT
+                        multiply CE and Brier on training rows with metadata.pool (default: 1)
   --brier BRIER
   --group-batches
   --pair-weight PAIR_WEIGHT

@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import json
 import random
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from torenia.training import train
+from torenia.training.train.loop import tokenizer_and_contract
 
 
 def example(i: int, group: str, sufficient: bool, length: int = 10) -> dict[str, Any]:
@@ -201,3 +203,87 @@ def test_a_run_trains_scores_and_exports(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError):  # a record of the validation file must not be trained on
         train.train(recipe, tmp_path / "dev.jsonl", tmp_path / "dev.jsonl", tmp_path / "again", device="cpu")
+
+
+def cli_recipe(*flags: str) -> train.Recipe:
+    parser = train.build_parser()
+    args = parser.parse_args(["--train", "train", "--validation", "dev", "--output", "run", *flags])
+    train.check(parser, args)
+    return train.recipe_of(args)
+
+
+@pytest.mark.parametrize(
+    "option,value",
+    [
+        ("--rank", "0"),
+        ("--alpha", "-1"),
+        ("--learning-rate", "0"),
+        ("--learning-rate", "inf"),
+        ("--head-learning-rate", "-1"),
+        ("--lora-dropout", "1"),
+        ("--pool-weight", "nan"),
+        ("--max-length", "0"),
+    ],
+)
+def test_invalid_recipe(option: str, value: str) -> None:
+    with pytest.raises(SystemExit):
+        cli_recipe(option, value)
+
+
+def test_weighted_training_freezes_head_and_preserves_order(tmp_path: Path) -> None:
+    torch = pytest.importorskip("torch")
+    base = tmp_path / "base"
+    tiny_base(base)
+    paths = tmp_path / "train.jsonl", tmp_path / "dev.jsonl"
+    records(paths[0], range(6))
+    records(paths[1], range(6, 9))
+    for path in paths:
+        rows = [dict(r, metadata={"pool": "teacher"}) for r in map(json.loads, path.read_text().splitlines())]
+        path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+    assert cli_recipe() == train.Recipe()
+    recipe = cli_recipe(
+        "--model",
+        str(base),
+        "--rank",
+        "16",
+        "--alpha",
+        "32",
+        "--lora-dropout",
+        "0.05",
+        "--learning-rate",
+        "5e-5",
+        "--head-learning-rate",
+        "0",
+        "--max-length",
+        "2048",
+        "--pool-weight",
+        "0.5",
+        "--brier",
+        "0.5",
+    )
+    assert (recipe.rank, recipe.alpha, recipe.learning_rate, recipe.max_length) == (16, 32, 5e-5, 2048)
+
+    plain = replace(recipe, pool_weight=1)
+    for run, settings in [("plain", plain), ("weighted", recipe)]:
+        train.train(settings, *paths, tmp_path / run, device="cpu", max_steps=1)
+
+    def read(run: str, name: str) -> Any:
+        return json.loads((tmp_path / run / name).read_text())
+
+    before, after = [read(run, "train-log.jsonl") for run in ("plain", "weighted")]
+    assert after["learning_rates"] == [5e-5]
+    assert after["loss"] == pytest.approx(before["loss"] * 0.5)
+    assert read("weighted", "batch-ids.json") == read("plain", "batch-ids.json")
+    assert after["validation_loss"] == pytest.approx(before["validation_loss"], rel=1e-3)
+
+    tokenizer, ids, contract = tokenizer_and_contract(recipe)
+    assert contract["max_input_tokens"] == 2048
+    model, _ = train.build_model(recipe, ids, "cpu")
+    assert not model.head.weight.requires_grad
+    assert model.backbone.peft_config["default"].lora_dropout == 0.05
+    head = torch.load(tmp_path / "weighted/checkpoint/head.pt", weights_only=True)
+    assert torch.equal(head["weight"], model.head.weight)
+    del rows[0]["metadata"]
+    examples, _ = train.tokenize(rows[:2], tokenizer, contract, 2048)
+    assert [e["pooled"] for e in examples] == [False, True]
