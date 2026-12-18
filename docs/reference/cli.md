@@ -783,7 +783,7 @@ Fit the temperature and choose the threshold.
 ```text
 usage: torenia calibrate [-h] --records RECORDS --predictions PREDICTIONS
                          [--max-false-stops MAX_FALSE_STOPS] [--false-stop-limit FALSE_STOP_LIMIT]
-                         [--stop-share STOP_SHARE] [--output OUTPUT]
+                         [--stop-share STOP_SHARE] [--output OUTPUT] [--soften-negative]
 
 Fit the temperature and choose the stop threshold on human-labelled states.
 
@@ -832,6 +832,7 @@ options:
   --stop-share STOP_SHARE
                         the share of the sufficient states that stop
   --output OUTPUT
+  --soften-negative     also fit a second temperature below 0.5 for diagnosis
 ```
 
 ## `torenia compare`

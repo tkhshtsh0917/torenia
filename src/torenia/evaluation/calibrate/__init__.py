@@ -38,11 +38,27 @@ contributes several states.
 from __future__ import annotations
 
 from .cli import main
-from .fit import T_MAX, T_MIN, Pair, State, at_bound, fit, items_at, logit, nll, pairs_of, probability, read_states
+from .fit import (
+    T_MAX,
+    T_MIN,
+    AsymmetricTemperature,
+    Pair,
+    State,
+    at_bound,
+    fit,
+    fit_asymmetric,
+    items_at,
+    logit,
+    nll,
+    pairs_of,
+    probability,
+    read_states,
+)
 from .report import by_search_source, calibrated, left_out
 from .tables import STOP_SHARE, acceptance_size, share_threshold, stops_needed, threshold_table
 
 __all__ = [
+    "AsymmetricTemperature",
     "Pair",
     "STOP_SHARE",
     "State",
@@ -53,6 +69,7 @@ __all__ = [
     "by_search_source",
     "calibrated",
     "fit",
+    "fit_asymmetric",
     "items_at",
     "left_out",
     "logit",

@@ -25,6 +25,29 @@ def test_share_rule_takes_the_sufficient_state_at_that_rank() -> None:
     assert calibrate.share_threshold(states, 0.01) == 0.9
 
 
+def test_asymmetric_temperature_preserves_positive_tail_and_mapped_stops() -> None:
+    pairs = [(-5.0, False), (-5.0, True), (1.0, True), (2.0, True), (4.0, True)] * 5
+    scale = calibrate.fit_asymmetric(pairs)
+    t = calibrate.fit(pairs)
+    assert scale.below_half > scale.at_or_above_half == t
+    assert calibrate.nll([(scale.transform(z), y) for z, y in pairs], 1) < calibrate.nll(pairs, t)
+    for z in (-6.0, -2.0, -1.0, 0.0, 1.0, 3.0):
+        assert (scale.transform(z) >= scale.transform(-2.0)) == (z >= -2.0)
+        if z >= 0:
+            assert scale.transform(z) == z / t
+        else:
+            assert z / t < scale.transform(z) < 0
+
+
+def test_asymmetric_temperature_fallback() -> None:
+    for pairs in [[(1.0, True), (2.0, False)], [(-1.0, False), (2.0, True)]]:
+        scale = calibrate.fit_asymmetric(pairs)
+        assert scale.below_half == scale.at_or_above_half
+    for bad in [[], [(1.0, True)], [(math.inf, True), (-1.0, False)]]:
+        with pytest.raises(ValueError):
+            calibrate.fit_asymmetric(bad)
+
+
 def test_share_rule_refuses_a_share_outside_its_range_and_states_without_a_sufficient_one() -> None:
     for share in (0.0, -0.1, 1.01):
         with pytest.raises(ValueError):

@@ -76,6 +76,27 @@ def fit(items: list[Pair]) -> float:
     return math.exp((low + high) / 2)
 
 
+class AsymmetricTemperature(NamedTuple):
+    """Additional softening below 0.5, with the pooled temperature on the positive side."""
+
+    below_half: float
+    at_or_above_half: float
+
+    def transform(self, z: float) -> float:
+        """Map a raw logit or a raw stop threshold to calibrated log odds."""
+        return z / (self.below_half if z < 0 else self.at_or_above_half)
+
+
+def fit_asymmetric(items: list[Pair]) -> AsymmetricTemperature:
+    """Keep all positive decisions at the pooled fit and only allow softer negative predictions."""
+    if len({y for _, y in items}) < 2 or any(not math.isfinite(z) for z, _ in items):
+        raise ValueError("need finite logits and both labels")
+    pooled = fit(items)
+    negative = [(z, y) for z, y in items if z < 0]
+    lower = fit(negative) if len({y for _, y in negative}) == 2 else pooled
+    return AsymmetricTemperature(max(pooled, lower), pooled)
+
+
 def read_states(records: Path, predictions: Path) -> list[State]:
     """Join the records with the predictions.
 

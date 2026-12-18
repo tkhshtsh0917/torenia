@@ -41,6 +41,31 @@ The report gives:
 - `by_search`: with `metadata.search` in the records, the same per search source, and a check with each source
   left out of the fit, which is the situation of a search the model was never calibrated on.
 
+## Check overconfidence below 0.5
+
+If the model is too sure that evidence is missing, add `--soften-negative` to the calibration command.
+The optional `asymmetric` report keeps the ordinary temperature for nonnegative logits. It fits a second
+temperature on negative logits, constrained to be at least as large. If that subset lacks either label,
+both sides use the ordinary fit. Check the subset size, class counts and whether the fit hit a bound.
+The extra NLL is measured on the fitting states. Evaluate on separate questions before using the correction.
+
+Use both temperatures on the caller side with the same raw logits that were used for fitting.
+
+```python
+from torenia.evaluation.calibrate import AsymmetricTemperature, probability
+
+fit = report["asymmetric"]
+scale = AsymmetricTemperature(fit["below_half"], fit["at_or_above_half"])
+p = probability(scale.transform(raw_logit), 1.0)
+stop = scale.transform(raw_logit) >= scale.transform(raw_stop_logit)
+```
+
+The transformation is increasing and preserves a raw decision when applied to both sides. Reusing an
+old probability threshold below 0.5 can change stops. The ordinary report tables still refer to one
+temperature. The two values apply only to this sufficiency task. A single GGUF temperature cannot
+represent this mapping. Check high-confidence errors in both directions, answer accuracy and search
+cost separately.
+
 ## Read it with care
 
 The states of one question are not independent, and the bound on the false-stop rate treats the stops as
