@@ -121,3 +121,29 @@ torenia research report --directory runs/web --questions questions.jsonl \
 ```
 
 This mode needs no local server. Only missing answers and grades can incur charges. The budget applies to all runs in the directory. Remove `--live` to verify a saved snapshot offline. Reference answers should be identical across all graded runs. Use the same blind review across snapshots to investigate gains and losses.
+
+## Recheck stopping and claim support
+
+The optional version 2 study compares ranking alone, reserving evidence for each independent requirement, and passing missing requirements to the next search. Use a new private directory. Supply the raw stop logit and a model serving probabilities at unit temperature. The optional positive and negative temperatures apply to sufficiency and its threshold together. Do not apply them again to a calibrated model.
+
+```sh
+python -m torenia.evaluation.research.recheck \
+  --directory "$STUDY" --questions "$QUESTIONS" --references "$REFERENCES" \
+  --threshold "$LOGIT" --temperature "$TEMP" --negative "$NEG_TEMP" --delta 0.7 \
+  --force-first 12 --live --gguf "$GGUF" --server "$SERVER" \
+  --budget "$TOTAL_USD" --outside "$OTHER_SPEND_USD"
+```
+
+Use one cost ledger. Include all spending and pending reservations outside this ledger in `--outside`. Avoid simultaneous runs against the same budget. A partial run can resume under the same settings. Repeat without the live, server, GGUF and cost flags to verify the saved traces offline. Omitting `--force-first` during replay checks natural stopping against the prefix of each forced path. Forced searches after a stop are additional experimental costs.
+
+The reader decides borderline cases once. An insufficient final round or failed claim check results in abstention. The online check sees generated summaries. The explicit host filter recognizes Japanese Wikipedia instructions and literal site filters. Review other restrictions separately. A summary check does not establish that the original page supports the answer.
+
+To produce separate content and source ballots from saved results, run the following offline command. Keep the mapping file away from reviewers.
+
+```sh
+python -m torenia.evaluation.citations \
+  --directory "$STUDY" --questions "$QUESTIONS" --references "$REFERENCES" \
+  --pages "$PAGES" --output "$BALLOTS"
+```
+
+Supply reviewed local page records named by the lowercase SHA-256 of the exact UTF-8 URL followed by `.json`. Each record gives `url`, the final URL in `final`, retrieval time in `when`, the original bytes' `sha256`, and extracted `text` or an `error`. Offsets refer to that text. Missing pages remain unverified. This command does not fetch sources. The optional Python function `citations.screen` sends short public excerpts for automated screening when its journal is live. Review disagreements and source coverage before interpreting results. Multiple passes of the same model can share mistakes.

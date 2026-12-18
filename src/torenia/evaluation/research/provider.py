@@ -58,10 +58,10 @@ SPLIT = (
 SPLIT_FIELDS = {"requirements": {"type": "array", "items": {"type": "string"}}}
 
 
-def documents(content: Json) -> list[Json]:
+def documents(content: Json, attributed: bool = False) -> list[Json]:
     """Require a real URL annotation. Never follow an arbitrary URL supplied in the text."""
     text = content["text"]
-    out = []
+    out: list[Json] = []
     seen = set()
     for a in content.get("annotations", []):
         if a["type"] != "url_citation":
@@ -73,6 +73,11 @@ def documents(content: Json) -> list[Json]:
             continue
         start = text.rfind("\n", 0, i) + 1
         line = text[start:i].strip()
+        if attributed and start in seen:
+            for row in out:
+                if row["line"] == start and url not in row["urls"]:
+                    row["urls"].append(url)
+            continue
         if not line or start in seen:
             continue
         seen.add(start)
@@ -83,15 +88,19 @@ def documents(content: Json) -> list[Json]:
                     url=url, source=parsed.hostname, title=(a.get("title") or parsed.hostname)[:70], text=snippet[:180]
                 )
             )
+            if attributed:
+                out[-1].update(line=start, urls=[url])
     return out[:3]
 
 
-def call(journal: Journal, role: str, data: Json) -> Json:
+def call(
+    journal: Journal, role: str, data: Json, *, prompt: str = "", schema: Json | None = None, attributed: bool = False
+) -> Json:
     body: Json = dict(
         model=MODEL,
         store=False,
         max_output_tokens=1600 if role in ("search", "reference") else 700,
-        instructions=SAFETY + (SPLIT if role == "split" else PROMPTS[role]),
+        instructions=SAFETY + (prompt or (SPLIT if role == "split" else PROMPTS[role])),
         input=(
             "以下の検索語で、出典別に3件の箇条書きの資料カードを作成してください。各行に1つ引用を付けます。\n"
             if role == "search"
@@ -99,8 +108,8 @@ def call(journal: Journal, role: str, data: Json) -> Json:
         )
         + compact(data),
     )
-    if role in SCHEMAS or role == "split":
-        fields = SPLIT_FIELDS if role == "split" else SCHEMAS[role]
+    if schema is not None or role in SCHEMAS or role == "split":
+        fields = schema or (SPLIT_FIELDS if role == "split" else SCHEMAS[role])
         schema = {"type": "object", "properties": fields, "additionalProperties": False, "required": list(fields)}
         body["text"] = {"format": {"type": "json_schema", "schema": schema, "strict": True, "name": role}}
     else:
@@ -110,7 +119,26 @@ def call(journal: Journal, role: str, data: Json) -> Json:
             max_tool_calls=1 if role == "search" else 3,
             include=["web_search_call.action.sources"],
         )
-    result = journal.invoke(role, body, lambda: responses(body), paid=True)
+
+    def generate() -> Json:
+        try:
+            raw = responses(body)
+            parse(raw, role, schema is not None, attributed)
+        except (OSError, ValueError, KeyError, TypeError, RuntimeError) as e:
+            if isinstance(e, RuntimeError) and "API error 50" not in str(e):
+                raise
+            if role != "delegate":
+                raise
+            return {"failed_delegate": True}
+        return raw
+
+    result = journal.invoke(role, body, generate, paid=True)
+    if role == "delegate" and result.get("failed_delegate"):
+        return {}
+    return parse(result, role, schema is not None, attributed)
+
+
+def parse(result: Json, role: str, structured: bool, attributed: bool) -> Json:
     if result["status"] != "completed":
         raise ValueError(f"incomplete {role} response")
     content = [
@@ -123,8 +151,11 @@ def call(journal: Journal, role: str, data: Json) -> Json:
     if len(content) != 1:
         raise ValueError(f"missing {role} result")
     c = content[0]
-    if role in SCHEMAS or role == "split":
-        return json.loads(c["text"])
+    if structured or role in SCHEMAS or role == "split":
+        obj = json.loads(c["text"])
+        if not isinstance(obj, dict):
+            raise ValueError("invalid structured result")
+        return obj
     actions = [x["action"] for x in result["output"] if x["type"] == "web_search_call"]
     if not actions:
         raise ValueError("missing live search action")
@@ -134,6 +165,6 @@ def call(journal: Journal, role: str, data: Json) -> Json:
             "urls": [a["url"] for a in c.get("annotations", []) if a["type"] == "url_citation"],
         }
     return {
-        "documents": documents(c),
+        "documents": documents(c, attributed),
         "queries": [q for a in actions for q in (a.get("queries") or [a.get("query")]) if q],
     }

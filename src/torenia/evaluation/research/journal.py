@@ -10,6 +10,7 @@ import sqlite3
 import time
 from collections.abc import Callable
 from pathlib import Path
+from threading import Lock
 from typing import Any
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -58,6 +59,9 @@ def responses(body: Json) -> Json:
         raise RuntimeError(f"Responses API error {exc.code}, inspect the project and limits before retrying") from None
 
 
+_locks = [Lock() for _ in range(256)]
+
+
 class Journal:
     """One SQLite file per comparison. Account for an interrupted request before attempting the next."""
 
@@ -81,6 +85,10 @@ class Journal:
 
     def invoke(self, role: str, payload: Json, generate: Callable[[], Json], *, paid: bool = False) -> Json:
         signature = key([role, payload])
+        with _locks[int(signature[:2], 16)]:
+            return self._invoke(signature, role, payload, generate, paid)
+
+    def _invoke(self, signature: str, role: str, payload: Json, generate: Callable[[], Json], paid: bool) -> Json:
         self.trace.append(signature)
         with self.db as db:
             if self.live:
@@ -111,7 +119,7 @@ class Journal:
         result = generate()
         elapsed = time.monotonic() - start
         with self.db as db:
-            if paid:
+            if paid and not (role == "delegate" and result.get("failed_delegate")):
                 usage = result["usage"]
                 hits = sum(x["type"] == "web_search_call" for x in result["output"])
                 usd = (usage["input_tokens"] * 0.75 + usage["output_tokens"] * 4.50) / 1e6 + hits * 0.01
