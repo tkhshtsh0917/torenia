@@ -195,3 +195,64 @@ def _changed(tmp_path: Path) -> None:
     p = tmp_path / "manifest.json"
     pinned(p, {"id": 1}, replay=False)
     pinned(p, {"id": 2}, replay=False)
+
+
+def test_paired_review(tmp_path: Path) -> None:
+    from torenia.evaluation.research.journal import key
+    from torenia.evaluation.research.report import report
+
+    items = [dict(id=i, question=f"問{i}") for i in "123"]
+    pinned(tmp_path / "protocol.json", dict(questions=key(items), rounds=3), replay=False)
+    for arm, answers in (("base", "abc"), ("other", "adc")):
+        folder = tmp_path / "runs" / arm
+        folder.mkdir(parents=True)
+        pinned(folder / "config.json", dict(policy="torenia"), replay=False)
+        for item, text in zip(items, answers, strict=True):
+            uid = item["id"]
+            trace = [{"documents": [uid]}] * (1 if arm == "base" else 2)
+            r = dict(id=uid, answer=text, trace=trace, reason="sufficient", citations=[])
+            pinned(folder / f"{uid}.json", r, replay=False)
+            grade = dict(answer=key(text), reference=key(uid), grade="wrong" if text == "d" else "correct")
+            pinned(folder / f"{uid}.grade.json", grade, replay=False)
+    path = tmp_path / "blind.jsonl"
+    names = ["other", "base"]
+    auto = report(tmp_path, items, names, baseline="base", blind=path)
+    assert auto["other"]["paired"] == dict(baseline="base", wins=[], losses=["2"], delta_mean_searches=1)
+    records = list(map(json.loads, path.read_text().splitlines()))
+    assert len(records) == 4
+    assert all(
+        set(r) == {"id", "question", "reference_sha256", "answer", "correct"} and r["correct"] is None for r in records
+    )
+    with pytest.raises(FileExistsError):
+        report(tmp_path, items, names, blind=path)
+    with pytest.raises(ValueError, match="boolean"):
+        report(tmp_path, items, names, reviewed=path)
+
+    def save(values: list[Json]) -> None:
+        path.write_text("".join(json.dumps(r | dict(correct=r["answer"] != "b")) + "\n" for r in values))
+
+    save(records)
+    checked = report(tmp_path, items, names, baseline="base", reviewed=path)
+    assert checked["other"]["paired"]["wins"] == ["2"] and checked["base"]["all"]["grades"]["not_correct"] == 1
+    assert report(tmp_path, items, names, baseline="base") == auto
+    save(records[:-1])
+    with pytest.raises(ValueError, match="incomplete review"):
+        report(tmp_path, items, names, reviewed=path)
+    save(records + [records[0]])
+    with pytest.raises(ValueError, match="repeated"):
+        report(tmp_path, items, names, reviewed=path)
+    records[0]["reference_sha256"] = "changed"
+    save(records)
+    with pytest.raises(ValueError, match="unexpected"):
+        report(tmp_path, items, names, reviewed=path)
+    with pytest.raises(ValueError, match="baseline"):
+        report(tmp_path, items, names, baseline="missing")
+    f = folder / "1.json"
+    data = json.loads(f.read_text())
+    data["trace"][0]["documents"] = []
+    f.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="initial search"):
+        report(tmp_path, items, names, baseline="base")
+    (folder / "1.grade.json").unlink()
+    with pytest.raises(ValueError, match="complete grades"):
+        report(tmp_path, items, names, blind=path)

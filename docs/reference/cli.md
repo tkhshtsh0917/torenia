@@ -715,7 +715,8 @@ Report search outcomes by domain and question type.
 
 ```text
 usage: torenia research report [-h] --questions QUESTIONS --directory DIRECTORY --runs RUNS
-                               [RUNS ...]
+                               [RUNS ...] [--baseline BASELINE]
+                               [--blind BLIND | --reviewed REVIEWED]
 
 Summarize completed research arms on the same questions. Never read a partial arm as complete.
 
@@ -725,6 +726,9 @@ options:
   --directory DIRECTORY
   --runs RUNS [RUNS ...]
                         completed arm names
+  --baseline BASELINE   compare each other graded run to this member of --runs
+  --blind BLIND         write a new private JSONL of distinct answers to review
+  --reviewed REVIEWED   score with a completed blind review, preserving API grades
 ```
 
 ## `torenia score`

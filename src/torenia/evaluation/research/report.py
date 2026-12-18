@@ -32,12 +32,57 @@ def tally(rows: list[Json], rounds: int) -> Json:
     return out
 
 
-def report(root: Path, items: list[Json], names: list[str]) -> Json:
+def paired(before: list[Json], after: list[Json]) -> Json:
+    """Compare completed runs by question. Extra searches can also lose correct answers."""
+    wins: list[str] = []
+    losses: list[str] = []
+    searches = 0
+    for a, b in zip(before, after, strict=True):
+        if a["id"] != b["id"] or a["trace"][0]["documents"] != b["trace"][0]["documents"]:
+            raise ValueError("different questions or initial search results")
+        searches += len(b["trace"]) - len(a["trace"])
+        if (a["grade"] == "correct") != (b["grade"] == "correct"):
+            (wins if b["grade"] == "correct" else losses).append(a["id"])
+    return dict(wins=wins, losses=losses, delta_mean_searches=searches / len(before))
+
+
+def review_rows(path: Path, expected: dict[str, Json]) -> dict[str, bool]:
+    """Require exactly one decision per distinct answer with the original question and reference."""
+    decisions: dict[str, bool] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        row = json.loads(line)
+        if not isinstance(row, dict) or type(row.get("correct")) is not bool:
+            raise ValueError("review needs a boolean correct field")
+        correct = row.pop("correct")
+        digest = key(row)
+        if digest not in expected or digest in decisions:
+            raise ValueError("unexpected or repeated review")
+        decisions[digest] = correct
+    if decisions.keys() != expected.keys():
+        raise ValueError("incomplete review")
+    return decisions
+
+
+def report(
+    root: Path,
+    items: list[Json],
+    names: list[str],
+    *,
+    baseline: str | None = None,
+    blind: Path | None = None,
+    reviewed: Path | None = None,
+) -> Json:
     protocol = json.loads((root / "protocol.json").read_text(encoding="utf-8"))
     if protocol["questions"] != key(items) or len(set(names)) != len(names):
         raise ValueError("mismatched questions or repeated arm")
     result: Json = {}
     gold: dict[str, str] = {}
+    runs: dict[str, list[Json]] = {}
+    unique: dict[str, Json] = {}
+    if baseline is not None and (baseline not in names or len(names) < 2):
+        raise ValueError("include the baseline and at least one other run")
+    if blind and reviewed:
+        raise ValueError("choose either a blank or a completed review")
     for name in names:
         path = root / "runs" / name
         if path.resolve().parent != (root / "runs").resolve():
@@ -59,11 +104,34 @@ def report(root: Path, items: list[Json], names: list[str]) -> Json:
                 ):
                     raise ValueError("mismatched answer or reference")
                 r["grade"] = grade["grade"]
+                if r["grade"] not in ("correct", "partial", "wrong", "review"):
+                    raise ValueError("unknown grade")
+                if blind or reviewed:
+                    entry = dict(id=uid, question=item["question"], reference_sha256=gold[uid], answer=r["answer"])
+                    r["review_key"] = key(entry)
+                    unique[r["review_key"]] = entry
+            elif baseline or blind or reviewed:
+                raise ValueError("comparison or review requires complete grades")
             rows.append(r | {k: item.get(k, "unknown") for k in ("domain", "type")})
+        runs[name] = rows
+    if blind:
+        with blind.open("x", encoding="utf-8") as f:
+            for digest in sorted(unique):
+                print(json.dumps(unique[digest] | {"correct": None}, ensure_ascii=False), file=f)
+    if reviewed:
+        decisions = review_rows(reviewed, unique)
+        for rows in runs.values():
+            for r in rows:
+                r["grade"] = "correct" if decisions[r["review_key"]] else "not_correct"
+    for name, rows in runs.items():
         stats = tally(rows, protocol["rounds"])
         if stats.get("graded", len(items)) != len(items):
             raise ValueError("incomplete grades")
         result[name] = {"all": stats}
+        if reviewed:
+            result[name]["reviewed"] = True
+        if baseline and name != baseline:
+            result[name]["paired"] = dict(baseline=baseline, **paired(runs[baseline], rows))
         for field in ("domain", "type"):
             result[name][field] = {
                 label: tally([r for r in rows if r[field] == label], protocol["rounds"])
@@ -77,5 +145,13 @@ def main() -> None:
     p.add_argument("--questions", type=Path, required=True)
     p.add_argument("--directory", type=Path, required=True)
     p.add_argument("--runs", nargs="+", required=True, help="completed arm names")
+    p.add_argument("--baseline", help="compare each other graded run to this member of --runs")
+    review = p.add_mutually_exclusive_group()
+    review.add_argument("--blind", type=Path, help="write a new private JSONL of distinct answers to review")
+    review.add_argument("--reviewed", type=Path, help="score with a completed blind review, preserving API grades")
     a = p.parse_args()
-    print(json.dumps(report(a.directory, questions(a.questions), a.runs), indent=2, ensure_ascii=False))
+    result = report(
+        a.directory, questions(a.questions), a.runs, baseline=a.baseline, blind=a.blind, reviewed=a.reviewed
+    )
+    if not a.blind:
+        print(json.dumps(result, indent=2, ensure_ascii=False))

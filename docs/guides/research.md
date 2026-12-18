@@ -57,3 +57,28 @@ torenia research report --questions questions.jsonl --directory runs/web --runs 
 The report lists per-domain and per-type denominators, mean rounds, limit stops, missing citations and empty retrievals. With grades it counts non-correct answers before the last permitted round. Such errors include cases where another search would also have failed. A diagnosis of avoidable early stopping requires following those paths further in a separate experiment.
 
 The design draws on [Tongyi DeepResearch](https://tongyi-agent.github.io/blog/introducing-tongyi-deep-research/), especially the use of a small working set rebuilt after each observation. This implementation runs one trajectory per question and policy.
+
+## Compare the same questions and audit the judge
+
+Use a baseline from the run list. The paired result lists question IDs gained and lost by the other run and its change in mean rounds. It requires grades against the same references and identical first-round documents.
+
+```bash
+torenia research report --questions questions.jsonl --directory runs/web \
+  --runs control candidate --baseline control
+```
+
+To check the effect of continuing a local model's search, run it again under a new name with the same model and `--threshold 30`. This exceeds the maximum clipped logit and forces all rounds. This can incur additional charges in live mode. Check that queries and selected documents match up to each original stop. Inspect both wins and losses. A later ranking can discard an earlier correct source.
+
+A judge can penalize a more specific correct answer or accept a missing date. Create a private review file before reading the comparison. The command writes each distinct answer once per question in hash order, hiding the run and automatic grade. It produces no summary on stdout.
+
+```bash
+torenia research report --questions questions.jsonl --directory runs/web \
+  --runs control candidate --blind private-review.jsonl
+```
+
+Use the separate reference file and inspect the sources to resolve questionable cases. Set only `correct` in each row to JSON `true` or `false` using the same rubric throughout. Record ambiguous items and run a separate sensitivity check as needed. Keep the file outside version control. The report binds the reviews to the exact questions, answers and reference hashes. It rejects incomplete or repeated decisions. The original grades remain available by omitting `--reviewed`.
+
+```bash
+torenia research report --questions questions.jsonl --directory runs/web \
+  --runs control candidate --baseline control --reviewed private-review.jsonl
+```
