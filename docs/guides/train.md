@@ -63,3 +63,14 @@ An output directory that exists is refused; a run never writes over another.
 (a hinge on the gap between the two records' logits), `--shuffle-evidence` (train some records with the
 evidence in another order) and `--brier` (a Brier term in the loss) are off by default and off in the published
 recipe. `torenia train --help` lists every option.
+
+## Mixing decision types
+
+A records file may mix `noul`, `choice` and `score`. Each target distribution follows the input
+option order. Use at least two distinct labels, with at most ten numeric levels for a score.
+When varying the order of choices in the data, permute their target probabilities with them.
+Keep score levels in order and use `false`, `true` for noul. The loss masks padding separately
+for each record. Group batching and the pair loss require an all-noul training set.
+
+The training command's `--predict` files give `id` and an ordered `probabilities` vector for
+choice and score. For noul they keep `id`, `p` (true) and `z` (the logit gap).

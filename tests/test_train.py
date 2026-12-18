@@ -92,7 +92,7 @@ def test_checked_refuses_other_questions() -> None:
     assert train.checked(good) is good
 
     for bad in (
-        dict(good, input=dict(type="choice", options=good["input"]["options"])),
+        dict(good, input=dict(type="unknown", options=good["input"]["options"])),
         dict(good, input=dict(type="noul", options=[dict(label="true"), dict(label="false")])),
         dict(good, target=dict(probabilities=[0.5, 0.6])),
     ):
@@ -287,3 +287,61 @@ def test_weighted_training_freezes_head_and_preserves_order(tmp_path: Path) -> N
     del rows[0]["metadata"]
     examples, _ = train.tokenize(rows[:2], tokenizer, contract, 2048)
     assert [e["pooled"] for e in examples] == [False, True]
+
+
+def test_mixed_decisions(tmp_path: Path) -> None:
+    torch = pytest.importorskip("torch")
+    from torenia import decision
+
+    tiny_base(tmp_path / "base")
+    inputs = []
+    for split in ("train", "dev"):
+        path = tmp_path / split
+        records(path, range(1) if split == "train" else range(1, 2))
+        inputs = list(map(json.loads, path.read_text().splitlines()))
+        for n, kind in [(3, "choice"), (4, "score")]:
+            row = inputs[n - 2]
+            row["input"].update(type=kind, options=[dict(label=str(k), description=str(k), value=k) for k in range(n)])
+            row["target"]["probabilities"] = [0.0] * (n - 1) + [1.0]
+        path.write_text("".join(json.dumps(r) + "\n" for r in inputs))
+    recipe = train.Recipe(model_id=str(tmp_path / "base"), batch_size=3, brier=0.5, head_learning_rate=0)
+    tok, _, contract = tokenizer_and_contract(recipe)
+    examples, _ = train.tokenize(inputs, tok, contract, 2048)
+    batch = train.collate(examples, 0, "cpu")
+    assert batch["options"].sum(-1).tolist() == [2, 3, 4]
+    assert torch.equal(batch["target"].sum(-1), torch.ones(3))
+    with pytest.raises(ValueError, match="require noul"):
+        train.plan(examples, replace(recipe, group_batches=True), None)
+    for bad in ([0.5, 0.5], [1.0, 0.0, 0.0, float("nan")]):
+        with pytest.raises(ValueError):
+            train.checked(dict(inputs[-1], target=dict(probabilities=bad)))
+    output = tmp_path / "run"
+    train.train(
+        recipe, tmp_path / "train", tmp_path / "dev", output, device="cpu", export=True, predict=[tmp_path / "dev"]
+    )
+    model = decision.DecisionModel(output / "export", device="cpu")
+    for row, result in zip(
+        inputs, map(json.loads, (output / "dev.last.pred.jsonl").read_text().splitlines()), strict=True
+    ):
+        expected = model.predict(row["input"])["probabilities"]
+        if row["input"]["type"] == "noul":
+            assert result["p"] == pytest.approx(expected[1], abs=1e-5)
+        else:
+            assert result["probabilities"] == pytest.approx(expected, abs=1e-5)
+
+
+def test_server_probability_order(monkeypatch: pytest.MonkeyPatch) -> None:
+    from io import BytesIO
+
+    from torenia.evaluation import predict
+
+    def reply(*args: Any, **kwargs: Any) -> BytesIO:
+        return BytesIO(b'{"answers":{"q":{"probabilities":{"a":0.1,"b":0.9}}}}')
+
+    monkeypatch.setattr(predict, "urlopen", reply)
+    options = [dict(label=k, description=k) for k in ("b", "a")]
+    row = dict(input=dict(state={}, instructions="choose", type="choice", options=options))
+    assert predict.ask("http://localhost", row) == [0.9, 0.1]
+    row["input"]["type"] = "score"
+    with pytest.raises(ValueError, match="numbered"):
+        predict.ask("http://localhost", row)

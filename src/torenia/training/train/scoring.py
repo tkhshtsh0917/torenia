@@ -20,7 +20,11 @@ def validation_loss(model: Any, rows: list[Example], pad: int, device: str) -> J
         with torch.inference_mode():
             for row in rows:
                 batch = collate([row], pad, device)
-                log_p = logits_of(model, batch["input_ids"], batch["attention_mask"])[:, :2].float().log_softmax(-1)
+                log_p = (
+                    logits_of(model, batch["input_ids"], batch["attention_mask"])[:, : len(row["probabilities"])]
+                    .float()
+                    .log_softmax(-1)
+                )
                 loss = float(-(batch["target"] * log_p).sum(-1))
                 if not math.isfinite(loss):
                     raise FloatingPointError("the validation loss is not finite")
@@ -37,7 +41,7 @@ def validation_loss(model: Any, rows: list[Example], pad: int, device: str) -> J
 
 
 def predict(model: Any, rows: list[Example], pad: int, device: str, batch_size: int = 8) -> list[Json]:
-    """For every record, with the model in memory: the probability of `true`, and the logit gap z it comes from."""
+    """For every record, with the model in memory: option probabilities for typed rows, or p and z for noul."""
     import torch
 
     model.eval()
@@ -48,11 +52,18 @@ def predict(model: Any, rows: list[Example], pad: int, device: str, batch_size: 
         for start in range(0, len(by_length), batch_size):
             chosen = by_length[start : start + batch_size]
             batch = collate([rows[i] for i in chosen], pad, device)
-            logits = logits_of(model, batch["input_ids"], batch["attention_mask"])[:, :2].float()
+            logits = logits_of(model, batch["input_ids"], batch["attention_mask"])[
+                :, : batch["options"].shape[1]
+            ].float()
+            logits = logits.masked_fill(~batch["options"], -torch.inf)
             gap = (logits[:, 1] - logits[:, 0]).cpu().tolist()
-            p = logits.softmax(-1)[:, 1].cpu().tolist()
+            p = logits.softmax(-1).cpu().tolist()
 
             for i, z_i, p_i in zip(chosen, gap, p, strict=True):
-                out[i] = dict(id=rows[i]["id"], p=p_i, z=z_i)
+                row = rows[i]
+                if row["input"]["type"] == "noul":
+                    out[i] = dict(id=row["id"], p=p_i[1], z=z_i)
+                else:
+                    out[i] = dict(id=row["id"], probabilities=p_i[: len(row["probabilities"])])
 
     return out

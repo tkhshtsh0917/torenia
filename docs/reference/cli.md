@@ -655,7 +655,7 @@ usage: torenia predict [-h] --records RECORDS (--export EXPORT | --server SERVER
 
 Score records with a trained model: the Transformers export, or a GGUF behind llama-server.
 
-Writes one line per record: its ID and the probability of `true`. `torenia.evaluation.score` turns these into metrics.
+Writes the ID and p for noul, or the ordered probabilities for choice and score.
 
     uv run torenia predict --records dev.records.jsonl --export RUN/export --output dev.pred.jsonl
     uv run torenia predict --records dev.records.jsonl --server http://127.0.0.1:8099 \

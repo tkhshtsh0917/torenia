@@ -34,17 +34,28 @@ def read_records(path: Path, split: str) -> tuple[list[Record], Json]:
 
 
 def checked(record: Record) -> Record:
-    """The record, after checking that it is a noul question with a target over false and true.
-
-    Raises:
-        ValueError: if it is another type, or its options or target do not fit.
-    """
+    """Check that options and targets align before rendering the decision."""
     inp, target = record["input"], record["target"]["probabilities"]
-
-    if inp["type"] != "noul" or [o["label"] for o in inp["options"]] != ["false", "true"]:
-        raise ValueError(f"{record['id']}: only noul questions with the options false, true are trained")
-    if len(target) != 2 or any(not 0 <= p <= 1 for p in target) or abs(sum(target) - 1) > 1e-5:
-        raise ValueError(f"{record['id']}: the target is not a distribution over false and true")
+    kind = inp["type"]
+    labels = [o["label"] for o in inp["options"]]
+    if kind not in ("noul", "choice", "score") or not 2 <= len(labels) <= 255:
+        raise ValueError(f"{record['id']}: invalid decision type or option count")
+    if any(not isinstance(label, str) or not label.strip() for label in labels) or len(set(labels)) != len(labels):
+        raise ValueError(f"{record['id']}: expected distinct, nonempty labels")
+    if kind == "noul" and labels != ["false", "true"]:
+        raise ValueError(f"{record['id']}: expected false, true in order")
+    if kind == "score":
+        values = [o.get("value") for o in inp["options"]]
+        if len(values) > 10 or any(
+            isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x) for x in values
+        ):
+            raise ValueError(f"{record['id']}: expected at most ten numeric levels")
+    if (
+        len(target) != len(labels)
+        or any(isinstance(p, bool) or not isinstance(p, (int, float)) or not 0 <= p <= 1 for p in target)
+        or abs(sum(target) - 1) > 1e-5
+    ):
+        raise ValueError(f"{record['id']}: expected one probability per option, summing to one")
 
     return record
 

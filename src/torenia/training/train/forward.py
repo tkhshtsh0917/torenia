@@ -27,15 +27,17 @@ def collate(rows: list[Example], pad: int, device: str) -> Json:
     width = max(len(r["input_ids"]) for r in rows)
     ids = torch.full((len(rows), width), pad, dtype=torch.long)
     attention = torch.zeros_like(ids)
-    target = torch.zeros((len(rows), 2), dtype=torch.float32)
+    target = torch.zeros((len(rows), max(len(r["probabilities"]) for r in rows)), dtype=torch.float32)
+    options = torch.zeros_like(target, dtype=torch.bool)
 
     for i, r in enumerate(rows):
         n = len(r["input_ids"])
         ids[i, :n] = torch.tensor(r["input_ids"])
         attention[i, :n] = 1
-        target[i] = torch.tensor(r["probabilities"])
+        count = len(r["probabilities"])
+        target[i, :count] = torch.tensor(r["probabilities"])
+        options[i, :count] = True
 
-    options = torch.ones_like(target, dtype=torch.bool)
     return dict(
         input_ids=ids.to(device),
         attention_mask=attention.to(device),

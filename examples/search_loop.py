@@ -74,12 +74,13 @@ def main() -> None:
     parser.add_argument("--device", default="cuda", help="where --export is loaded")
     args = parser.parse_args()
 
-    if args.export:
-        decide = export_predictor(args.export, args.device)
-    else:
+    predict = export_predictor(args.export, args.device) if args.export else None
 
-        def decide(record: dict[str, Any]) -> float:
-            return ask(args.server, record)
+    def decide(record: dict[str, Any]) -> float:
+        p = predict(record) if predict else ask(args.server, record)
+        if isinstance(p, list):
+            raise ValueError("this loop needs a noul decision")
+        return p
 
     try:
         evidence = loop(args.question, decide, args.threshold, args.rounds)

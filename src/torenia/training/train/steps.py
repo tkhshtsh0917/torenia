@@ -24,7 +24,11 @@ def shown_rows(session: Session, rows: list[Example], order: random.Random) -> l
 
     shown = []
     for r in rows:
-        if order.random() < session.recipe.shuffle_evidence:
+        if (
+            isinstance(r["input"]["state"], dict)
+            and "evidence" in r["input"]["state"]
+            and order.random() < session.recipe.shuffle_evidence
+        ):
             changed = shuffled_evidence(r["input"], order)
             r = dict(r, input_ids=session.tokenizer.encode(render(changed, session.contract), add_special_tokens=False))
         shown.append(r)

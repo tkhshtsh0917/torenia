@@ -104,6 +104,8 @@ def receipt(device: str) -> Json:
 
 def plan(examples: list[Example], recipe: Recipe, max_steps: int | None) -> tuple[list[list[Example]], int]:
     """The batches of every epoch in order, and the number of optimizer steps."""
+    if (recipe.group_batches or recipe.pair_weight) and any(r["input"]["type"] != "noul" for r in examples):
+        raise ValueError("group batching and pair loss require noul records")
     batches: list[list[Example]] = []
     for epoch in range(recipe.epochs):
         seed = recipe.seed + epoch

@@ -1,6 +1,6 @@
 """Score records with a trained model: the Transformers export, or a GGUF behind llama-server.
 
-Writes one line per record: its ID and the probability of `true`. `torenia.evaluation.score` turns these into metrics.
+Writes the ID and p for noul, or the ordered probabilities for choice and score.
 
     uv run torenia predict --records dev.records.jsonl --export RUN/export --output dev.pred.jsonl
     uv run torenia predict --records dev.records.jsonl --server http://127.0.0.1:8099 \\
@@ -25,14 +25,25 @@ Record = dict[str, Any]
 """One line of `torenia.records` output: `id`, `input`, `target` and `metadata`."""
 
 
-def ask(server: str, record: Record) -> float:
-    """Send one record to llama-server's `/v1/systemone` and return the probability of `true`."""
+def ask(server: str, record: Record) -> float | list[float]:
+    """Send one record to llama-server's `/v1/systemone` and read probabilities in input order."""
     inp = record["input"]
-    question = dict(
-        type="noul",
-        instructions=inp["instructions"],
-        criteria={o["label"]: o["description"] for o in inp["options"]},
-    )
+    kind = inp["type"]
+    labels = [o["label"] for o in inp["options"]]
+    criteria: dict[str, str] | list[str]
+    if kind == "score":
+        if labels != [str(i) for i in range(len(labels))] or any(o["value"] != i for i, o in enumerate(inp["options"])):
+            raise ValueError("server score levels must be numbered from zero")
+        criteria = [o["description"] for o in inp["options"]]
+    else:
+        if (
+            kind not in ("noul", "choice")
+            or len(set(labels)) != len(labels)
+            or (kind == "noul" and labels != ["false", "true"])
+        ):
+            raise ValueError("invalid decision type or labels")
+        criteria = {o["label"]: o["description"] for o in inp["options"]}
+    question = dict(type=kind, instructions=inp["instructions"], criteria=criteria)
     body = dict(state=inp["state"], questions={"q": question})
 
     request = Request(
@@ -41,20 +52,22 @@ def ask(server: str, record: Record) -> float:
         headers={"Content-Type": "application/json"},
     )
     with urlopen(request, timeout=600) as response:
-        answer: float = json.load(response)["answers"]["q"]["noul"]
+        answer = json.load(response)["answers"]["q"]
 
-    return answer
+    if kind == "noul":
+        return float(answer["noul"])
+    return [float(answer["probabilities"][label]) for label in labels]
 
 
-def export_predictor(export: Path, device: str) -> Callable[[Record], float]:
+def export_predictor(export: Path, device: str) -> Callable[[Record], float | list[float]]:
     """Load an export with Transformers (torenia.decision)."""
     from torenia.decision import DecisionModel
 
     model = DecisionModel(export, device=device)
 
-    def predict(record: Record) -> float:
-        probability: float = model.predict(record["input"])["probabilities"][1]
-        return probability
+    def predict(record: Record) -> float | list[float]:
+        probs: list[float] = model.predict(record["input"])["probabilities"]
+        return probs[1] if record["input"]["type"] == "noul" else probs
 
     return predict
 
@@ -72,20 +85,22 @@ def main() -> None:
 
     records: list[Record] = [json.loads(line) for line in jsonl_lines(args.records.read_text(encoding="utf-8"))]
 
-    predict: Callable[[Record], float]
+    predict: Callable[[Record], float | list[float]]
     if args.export:
         predict = export_predictor(args.export, args.device)
     else:
         server: str = args.server.rstrip("/")
 
-        def predict(record: Record) -> float:
+        def predict(record: Record) -> float | list[float]:
             return ask(server, record)
 
     # Written aside and renamed at the end: a run that fails part way leaves no output to refuse the next one.
     part = args.output.with_name(args.output.name + ".part")
     with part.open("w", encoding="utf-8") as f:
         for record in records:
-            f.write(json.dumps(dict(id=record["id"], p=predict(record))) + "\n")
+            result = predict(record)
+            field = "probabilities" if isinstance(result, list) else "p"
+            f.write(json.dumps({"id": record["id"], field: result}, allow_nan=False) + "\n")
     refuse_existing(args.output)
     part.rename(args.output)
 
