@@ -387,3 +387,46 @@ def test_focus_and_replay(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
         assert loop.run("Q", 3, offline, loop.Torenia(offline, "", "model", 0, "focus")) == result
     finally:
         offline.close()
+
+
+@pytest.mark.parametrize(
+    "threshold,probability,seek,stop",
+    [(-2, 0.1, False, False), (-2, 0.25, True, False), (-2, 0.5, False, True), (0, 0.25, False, False)],
+)
+def test_uncertain_changes_only_low_confidence_stops(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, threshold: float, probability: float, seek: bool, stop: bool
+) -> None:
+    requests = []
+
+    def stub(j: Journal, role: str, data: Json) -> Json:
+        if role == "split":
+            return {"requirements": ["A?", "B?"]}
+        if role == "search":
+            return {"documents": [dict(url="https://a.example/", source="a", title="A", text="A")]}
+        if role == "plan":
+            requests.append(data)
+            return {"query": "follow-up"}
+        assert role == "answer"
+        return dict(answer="A", citations=[1])
+
+    j = Journal(tmp_path / "q.sqlite", live=True, budget=1)
+    pick = loop.Torenia(j, "", "digest", threshold, "uncertain")
+
+    def scores(q: str, docs: list[Json], rank: bool, *, subquery: bool = False) -> list[float]:
+        if rank:
+            return [0, 0, 1, 0]
+        if subquery:
+            return [0, 1] if q == "A?" else [1, 0]
+        return [1 - probability, probability]
+
+    monkeypatch.setattr(pick, "predict", scores)
+    monkeypatch.setattr(loop, "call", stub)
+    try:
+        result = loop.run("Q", 2, j, pick)
+        first = result["trace"][0]
+        assert first["stop"] is stop and first["seek_missing"] is seek
+        assert len(requests) == int(not stop)
+        if requests:
+            assert requests[0].get("missing_requirements") == (["B?"] if seek else None)
+    finally:
+        j.close()

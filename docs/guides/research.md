@@ -44,12 +44,13 @@ The stopping decision changes the future path. You cannot claim a complete count
 
 ### Keep evidence for independent facts
 
-For comparisons such as the opening dates of two facilities, run the same model and threshold under two additional run names. Add one of the following options to each original run and its offline replay.
+For comparisons such as the opening dates of two facilities, use the same model and threshold with a separate run name for each strategy. Add the same option to the original run and its offline replay.
 
 - `--coverage retain` asks the hosted model to split the question alone into two or three independent questions. Each part gets one slot for the document with the highest local binary answerability score. Ties favor higher utility and then earlier retrieval. Shared documents occupy one slot. Utility fills the remaining slots and determines the final order.
 - `--coverage focus` also asks the planner to seek parts with a best score below 0.5. Any such part prevents an early stop. The round limit and the reader's evidence budget stay fixed.
+- `--coverage uncertain` redirects the next search only when the model would stop, its overall sufficiency probability is below 0.5, and some part scores below 0.5 across the entire pool. A search that would have continued anyway keeps the original planner input. This policy behaves like `retain` when the stop threshold is nonnegative.
 
-Inspect `requirements`, `requirement_scores` (one row per part, in cumulative retrieval order) and `missing` in the trace. The split is cached across rounds and runs. A new split incurs one hosted request and each part adds local inference for new documents. Empty, duplicate or out-of-range lists fall back to utility ranking. The splitter can lose a condition, and the binary score can be overconfident. Check the actual cited answers, the number of searches and both error directions before adopting either policy. The 0.5 cutoff is experimental.
+Inspect `requirements`, `requirement_scores` (one row per part, in cumulative retrieval order) and `missing` in the trace. The split is cached across rounds and runs. A new split incurs one hosted request and each part adds local inference for new documents. Empty, duplicate or out-of-range lists fall back to utility ranking. The splitter can lose a condition, and the binary score can be overconfident. Check the actual cited answers, the number of searches and both error directions before adopting a policy. The 0.5 cutoff is experimental.
 
 Use these options only with the torenia policy. Derived answers inherit the source run's strategy automatically.
 

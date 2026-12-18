@@ -12,14 +12,18 @@ from .provider import SPLIT, SPLIT_FIELDS, call
 STOP = "提示された根拠全体から、質問の全項目に矛盾なく回答できるか。"
 RANK = "この一件だけで質問に答えられる度合いを選ぶ。"
 SUBQUERY = "この一件だけで指定された個別の問いに答えられるか。"
-POLICIES = ("retain", "focus")
+POLICIES = ("retain", "focus", "uncertain")
 MIN_COVERAGE = 0.5
+UNCERTAIN_MAX_LOGIT = 0.0
 
 
 def strategy(name: str) -> Json:
     if name not in POLICIES:
         raise ValueError("unknown coverage strategy")
-    return {"coverage": name, "coverage_version": key([1, SPLIT, SPLIT_FIELDS, SUBQUERY, MIN_COVERAGE])}
+    settings: list[object] = [1, SPLIT, SPLIT_FIELDS, SUBQUERY, MIN_COVERAGE]
+    if name == "uncertain":
+        settings.append(UNCERTAIN_MAX_LOGIT)
+    return {"coverage": name, "coverage_version": key(settings)}
 
 
 def requirements(result: Json) -> list[str]:
@@ -102,9 +106,13 @@ class Torenia:
         p = self.predict(question, [pool[i] for i in keep], False)[1]
         clipped = max(1e-9, min(1 - 1e-9, p))
         z = math.log(clipped / (1 - clipped))
+        seek = bool(missing) and self.coverage == "focus"
+        if self.coverage == "uncertain":
+            seek = bool(missing) and self.threshold <= z < UNCERTAIN_MAX_LOGIT
+            extra["seek_missing"] = seek
         return dict(
             keep=[i + 1 for i in keep],
-            stop=z >= self.threshold and not (self.coverage == "focus" and missing),
+            stop=z >= self.threshold and not seek,
             logit=z,
             p=p,
             values=scores,
@@ -136,7 +144,7 @@ def run(question: str, rounds: int, journal: Journal, select: Callable[[str, lis
         start = len(journal.trace)
         if trace:
             request = dict(**state(question, selected), past_queries=[t["query"] for t in trace])
-            if trace[-1].get("coverage") == "focus" and trace[-1].get("missing"):
+            if (trace[-1].get("coverage") == "focus" or trace[-1].get("seek_missing")) and trace[-1].get("missing"):
                 request["missing_requirements"] = trace[-1]["missing"]
             plan = call(journal, "plan", request)
             query = plan["query"].strip()
