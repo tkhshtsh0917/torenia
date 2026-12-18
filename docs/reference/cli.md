@@ -3,8 +3,8 @@
 Every step is one command of `torenia`. This page is written from the commands' own `--help`
 (`scripts/cli_reference.py`); `torenia <command> --help` prints the same.
 
-No command overwrites a file: an output that exists is refused before any work is done. `synth evidence`
-and `synth verify` continue a run directory whose manifest matches, and `synth vocabulary` writes the sheet and
+No command overwrites a file: an output that exists is refused before any work is done. `synth evidence`,
+`synth verify` and `research` continue a matching run. `synth vocabulary` writes the sheet and
 the approval it is asked to write.
 
 ## `torenia synth settings`
@@ -670,6 +670,61 @@ options:
   --server SERVER    llama-server base URL
   --device DEVICE    where --export is loaded
   --output OUTPUT
+```
+
+## `torenia research`
+
+Run or replay a web search loop with a decision model.
+
+```text
+usage: torenia research [-h] --questions QUESTIONS --directory DIRECTORY --run RUN
+                        [--policy {torenia,reader,reference}] [--rounds {1,2,3,4,5,6}]
+                        [--threshold THRESHOLD] [--server SERVER] [--gguf GGUF] [--live]
+                        [--budget-usd BUDGET_USD] [--limit LIMIT] [--references REFERENCES]
+
+Compare search decisions on public questions with a live web API or replay their saved calls.
+
+Use a separate run name for each policy. All runs in a directory share the same questions,
+search cache and cost ledger. Offline replay is the default. Live calls use OPENAI_API_KEY.
+Only submit public questions. Keep the directory private.
+
+options:
+  -h, --help            show this help message and exit
+  --questions QUESTIONS
+                        public JSONL with id and question
+  --directory DIRECTORY
+                        private journal and output directory
+  --run RUN             arm name, e.g. baseline or candidate
+  --policy {torenia,reader,reference}
+  --rounds {1,2,3,4,5,6}
+  --threshold THRESHOLD
+                        raw stop logit fixed on development data
+  --server SERVER
+  --gguf GGUF           GGUF loaded by the local server, checked in live mode
+  --live                allow paid calls and local inference on cache misses
+  --budget-usd BUDGET_USD
+                        maximum estimated API cost for this directory, including previous calls
+  --limit LIMIT         run the first N questions, e.g. for a pilot
+  --references REFERENCES
+                        grade against a separate JSONL of id, answer entries
+```
+
+## `torenia research report`
+
+Report search outcomes by domain and question type.
+
+```text
+usage: torenia research report [-h] --questions QUESTIONS --directory DIRECTORY --runs RUNS
+                               [RUNS ...]
+
+Summarize completed research arms on the same questions. Never read a partial arm as complete.
+
+options:
+  -h, --help            show this help message and exit
+  --questions QUESTIONS
+  --directory DIRECTORY
+  --runs RUNS [RUNS ...]
+                        completed arm names
 ```
 
 ## `torenia score`

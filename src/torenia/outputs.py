@@ -1,7 +1,7 @@
 """Outputs are never overwritten: a command refuses an output that exists, before it does any work.
 
-Two commands continue a directory on purpose: `torenia synth evidence` and `torenia synth verify` resume a
-run whose manifest matches. `torenia synth vocabulary` rewrites the sheet and the approval it maintains.
+The `synth evidence`, `synth verify` and `research` commands can resume a matching run.
+`torenia synth vocabulary` rewrites the sheet and the approval it maintains.
 """
 
 from __future__ import annotations

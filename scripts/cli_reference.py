@@ -28,8 +28,8 @@ HEAD = """# Commands
 Every step is one command of `torenia`. This page is written from the commands' own `--help`
 (`scripts/cli_reference.py`); `torenia <command> --help` prints the same.
 
-No command overwrites a file: an output that exists is refused before any work is done. `synth evidence`
-and `synth verify` continue a run directory whose manifest matches, and `synth vocabulary` writes the sheet and
+No command overwrites a file: an output that exists is refused before any work is done. `synth evidence`,
+`synth verify` and `research` continue a matching run. `synth vocabulary` writes the sheet and
 the approval it is asked to write.
 """
 

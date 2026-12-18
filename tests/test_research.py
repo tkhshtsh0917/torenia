@@ -1,0 +1,197 @@
+"""Research uses local model calls and a separately priced, replayable search provider."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from torenia.cli import main
+from torenia.evaluation import research
+from torenia.evaluation.research import loop, provider
+from torenia.evaluation.research.journal import MODEL, Journal, Json, pinned
+from torenia.evaluation.research.provider import documents
+
+
+def cited(facts: list[str]) -> Json:
+    text = ""
+    annotations = []
+    for i, x in enumerate(facts, 1):
+        text += "- " + x + " "
+        url = f"https://{i}.example/"
+        mark = f"([source]({url}))"
+        annotations.append(
+            dict(
+                type="url_citation", start_index=len(text), end_index=len(text) + len(mark), url=url, title=f"page {i}"
+            )
+        )
+        text += mark + "\n"
+    return dict(type="output_text", text=text, annotations=annotations)
+
+
+def test_citations() -> None:
+    content = cited(["2024年", "2点"])
+    content["annotations"].append(content["annotations"][0])
+    assert [r["text"] for r in documents(content)] == ["2024年", "2点"]
+    content["annotations"][1]["url"] = "file:///tmp/disallowed"
+    assert len(documents(content)) == 1
+    assert not documents(dict(text="https://test.example/", annotations=[]))
+
+
+def test_live_and_offline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    prompts = []
+
+    def provider_stub(payload: Json) -> Json:
+        assert "secret-token" not in str(payload) and payload["store"] is False
+        prompts.append(payload)
+        data = payload["input"]
+        output: list[Json] = []
+        if "tools" in payload:
+            assert payload["max_tool_calls"] == 1
+            output.append(dict(type="web_search_call", action=dict(queries=[data])))
+            content = cited(["対象の高さ", "未記載", "町は青町", "除外"]) if len(prompts) == 1 else cited(["答えは5m"])
+        else:
+            role = payload["text"]["format"]["name"]
+            if role == "plan":
+                assert "町は青町" in data and "除外" not in data
+                result: Json = {"query": "青町 高さ"}
+            elif role == "answer":
+                assert "5m" in data and "未記載" not in data
+                result = dict(answer="5m", citations=[1])
+            else:
+                assert role == "judge"
+                assert set(json.loads(data)) == {"answer", "reference", "question"}
+                result = dict(grade="correct", reason="matches")
+            content = dict(type="output_text", text=json.dumps(result))
+        output.append(dict(type="message", content=[content]))
+        return dict(status="completed", model=MODEL, usage=dict(input_tokens=100, output_tokens=50), output=output)
+
+    def fake_model(url: str, item: Json) -> float | list[float]:
+        inp = item["input"]
+        if inp["type"] == "score":
+            text = inp["state"]["evidence"][0]["text"]
+            point = {"答えは5m": 3, "町は青町": 2, "対象の高さ": 1, "未記載": 0}[text]
+            return [float(point == j) for j in range(4)]
+        return 0.85 if "5m" in str(inp) else 0.1
+
+    monkeypatch.setenv("OPENAI_API_KEY", "secret-token")
+    monkeypatch.setattr(provider, "responses", provider_stub)
+    monkeypatch.setattr(loop, "ask", fake_model)
+    monkeypatch.setattr(research, "model", lambda *_: "digest")
+    q = tmp_path / "q.jsonl"
+    q.write_text('{"id":"q","question":"高さは？"}\n')
+    ref = tmp_path / "ref.jsonl"
+    ref.write_text('{"id":"q","answer":"5m"}\n')
+    args = [
+        "research",
+        "--run",
+        "a",
+        "--questions",
+        str(q),
+        "--directory",
+        str(tmp_path),
+        "--threshold",
+        "0",
+        "--references",
+        str(ref),
+    ]
+    main([*args, "--live", "--budget-usd", "1", "--gguf", "example"])
+    root = tmp_path / "runs/a"
+    result = json.loads((root / "q.json").read_text())
+    assert result["reason"] == "sufficient" and len(result["trace"]) == 2
+    assert result["trace"][1]["query"] == "青町 高さ"
+    assert result["trace"][1]["keep"] == [4, 3, 1]
+    assert result["citations"] == ["https://1.example/"]
+    assert json.loads((root / "q.grade.json").read_text())["grade"] == "correct"
+    from torenia.evaluation.research.report import report
+
+    stats = report(tmp_path, research.questions(q), ["a"])["a"]["all"]
+    assert stats["grades"] == {"correct": 1} and stats["mean_searches"] == 2
+    assert len(prompts) == 5
+    db = tmp_path / "calls.sqlite3"
+    assert b"secret-token" not in db.read_bytes()
+    with sqlite3.connect(db) as con:
+        assert con.execute("select sum(usd) from costs").fetchone()[0] == pytest.approx(0.0215)
+
+    def fail(*args: Any) -> None:
+        pytest.fail("an offline replay tried to make a call")
+
+    monkeypatch.delenv("OPENAI_API_KEY")
+    monkeypatch.setattr(provider, "responses", fail)
+    monkeypatch.setattr(loop, "ask", fail)
+    main(args)
+    with pytest.raises(ValueError, match="mismatch"):
+        main([*args, "--threshold", "1"])
+    with sqlite3.connect(db) as con:
+        con.execute("update calls set checksum='changed'")
+    with pytest.raises(ValueError, match="damaged"):
+        main(args)
+
+
+def test_reserve_and_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OPENAI_API_KEY", "dummy")
+    file = tmp_path / "calls.sqlite3"
+    j = Journal(file, live=True, budget=0.5)
+    body = {"model": MODEL, "max_output_tokens": 500}
+
+    def broken() -> Json:
+        raise TimeoutError
+
+    with pytest.raises(TimeoutError):
+        j.invoke("test", body, broken, paid=True)
+    assert j.cost() == 0.35
+    with pytest.raises(ValueError, match="budget"):
+        j.invoke("test", body, broken, paid=True)
+    assert j.invoke("local", {}, lambda: {"ok": 1}) == {"ok": 1}
+    j.close()
+    cache = Journal(file, live=False)
+    assert cache.invoke("local", {}, broken) == {"ok": 1}
+    with pytest.raises(ValueError, match="offline"):
+        cache.invoke("local", {"changed": 1}, broken)
+    cache.close()
+
+
+def test_empty_search_and_limit(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    j = Journal(tmp_path / "calls.sqlite3", live=True, budget=1)
+
+    def no_results(journal: Journal, role: str, data: Json) -> Json:
+        assert role in ("plan", "search")
+        return {"documents": [], "queries": []} if role == "search" else {"query": "別表現"}
+
+    monkeypatch.setattr(loop, "call", no_results)
+    result = loop.run("公開質問", 2, j, None)
+    assert len(result["trace"]) == 2 and not result["citations"] and result["reason"] == "limit"
+    j.close()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '{"id":"../file","question":"test"}',
+        '{"id":"CONFIG","question":"test"}',
+        '{"id":"a","question":"test","label":1}',
+        '{"id":"a","question":"test"}\n{"id":"a","question":"test"}',
+    ],
+)
+def test_bad_questions(tmp_path: Path, text: str) -> None:
+    path = tmp_path / "q.jsonl"
+    path.write_text(text)
+    with pytest.raises(ValueError):
+        research.questions(path)
+    with pytest.raises(ValueError):
+        research.model("https://not-local.example", path)
+    with pytest.raises(ValueError):
+        loop.check_ids([1, 1], 2)
+    with pytest.raises(ValueError):
+        loop.check_ids([3], 2)
+    with pytest.raises(ValueError, match="mismatch"):
+        _changed(tmp_path)
+
+
+def _changed(tmp_path: Path) -> None:
+    p = tmp_path / "manifest.json"
+    pinned(p, {"id": 1}, replay=False)
+    pinned(p, {"id": 2}, replay=False)

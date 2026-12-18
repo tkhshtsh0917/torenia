@@ -16,6 +16,7 @@ nav = [
   { "Use the model" = [
     { "Serve it with llama.cpp" = "guides/serve.md" },
     { "Calibrate on your own search" = "guides/calibrate.md" },
+    { "Compare live search decisions" = "guides/research.md" },
   ] },
   { "Make a model" = [
     { "Make the synthetic data" = "guides/synthesize.md" },
