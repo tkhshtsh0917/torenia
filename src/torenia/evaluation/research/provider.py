@@ -48,6 +48,15 @@ SCHEMAS: dict[str, Json] = {
 }
 PROMPTS = {"plan": PLAN, "answer": ANSWER, "reader": READER, "judge": JUDGE, "search": SEARCH, "reference": REFERENCE}
 
+# Pinned separately for opt-in strategies so original runs still replay exactly.
+SPLIT = (
+    "公開質問を、単独の資料で確認できる独立した事実ごとの短い日本語の問いに分解する。"
+    "元の対象名・時点・条件・単位・日付の精度を保ち、各問いで対象を明示する。"
+    "比較では各対象の値を問い、大小や順番は含めない。元の質問にない固有名詞や答えの推測は禁止。"
+    "独立した問いを2〜3件だけ返す。単一要件、前の答えが必要な連鎖、4件以上や不明な場合は空配列。"
+)
+SPLIT_FIELDS = {"requirements": {"type": "array", "items": {"type": "string"}}}
+
 
 def documents(content: Json) -> list[Json]:
     """Require a real URL annotation. Never follow an arbitrary URL supplied in the text."""
@@ -82,7 +91,7 @@ def call(journal: Journal, role: str, data: Json) -> Json:
         model=MODEL,
         store=False,
         max_output_tokens=1600 if role in ("search", "reference") else 700,
-        instructions=SAFETY + PROMPTS[role],
+        instructions=SAFETY + (SPLIT if role == "split" else PROMPTS[role]),
         input=(
             "以下の検索語で、出典別に3件の箇条書きの資料カードを作成してください。各行に1つ引用を付けます。\n"
             if role == "search"
@@ -90,8 +99,8 @@ def call(journal: Journal, role: str, data: Json) -> Json:
         )
         + compact(data),
     )
-    if role in SCHEMAS:
-        fields = SCHEMAS[role]
+    if role in SCHEMAS or role == "split":
+        fields = SPLIT_FIELDS if role == "split" else SCHEMAS[role]
         schema = {"type": "object", "properties": fields, "additionalProperties": False, "required": list(fields)}
         body["text"] = {"format": {"type": "json_schema", "schema": schema, "strict": True, "name": role}}
     else:
@@ -114,7 +123,7 @@ def call(journal: Journal, role: str, data: Json) -> Json:
     if len(content) != 1:
         raise ValueError(f"missing {role} result")
     c = content[0]
-    if role in SCHEMAS:
+    if role in SCHEMAS or role == "split":
         return json.loads(c["text"])
     actions = [x["action"] for x in result["output"] if x["type"] == "web_search_call"]
     if not actions:

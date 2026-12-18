@@ -8,7 +8,7 @@ from pathlib import Path
 from statistics import mean
 
 from .journal import Journal, Json, pinned
-from .loop import Torenia, check_ids, extend, run
+from .loop import Torenia, check_ids, extend, run, strategy
 
 
 def evidence(trace: list[Json]) -> list[Json]:
@@ -32,7 +32,10 @@ def prefixes(root: Path, source: str, items: list[Json], limit: int, at: int) ->
     paths = {}
     replay = Journal(root / "calls.sqlite3", live=False)
     try:
-        select = Torenia(replay, "", config["gguf"], config["threshold"])
+        coverage = config.get("coverage")
+        if coverage and strategy(coverage)["coverage_version"] != config.get("coverage_version"):
+            raise ValueError("coverage version mismatch")
+        select = Torenia(replay, "", config["gguf"], config["threshold"], coverage)
         for item in items:
             uid = item["id"]
             replay.trace.clear()

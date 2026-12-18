@@ -42,6 +42,17 @@ The harness reserves $0.35 before each paid request. Interrupted requests retain
 
 The stopping decision changes the future path. You cannot claim a complete counterfactual by replaying a different threshold on a path that stopped early. A fresh directory makes a separate measurement of web drift.
 
+### Keep evidence for independent facts
+
+For comparisons such as the opening dates of two facilities, run the same model and threshold under two additional run names. Add one of the following options to each original run and its offline replay.
+
+- `--coverage retain` asks the hosted model to split the question alone into two or three independent questions. Each part gets one slot for the document with the highest local binary answerability score. Ties favor higher utility and then earlier retrieval. Shared documents occupy one slot. Utility fills the remaining slots and determines the final order.
+- `--coverage focus` also asks the planner to seek parts with a best score below 0.5. Any such part prevents an early stop. The round limit and the reader's evidence budget stay fixed.
+
+Inspect `requirements`, `requirement_scores` (one row per part, in cumulative retrieval order) and `missing` in the trace. The split is cached across rounds and runs. A new split incurs one hosted request and each part adds local inference for new documents. Empty, duplicate or out-of-range lists fall back to utility ranking. The splitter can lose a condition, and the binary score can be overconfident. Check the actual cited answers, the number of searches and both error directions before adopting either policy. The 0.5 cutoff is experimental.
+
+Use these options only with the torenia policy. Derived answers inherit the source run's strategy automatically.
+
 ## Check answers and replay
 
 Use `--policy reference --run reference` for an independent web lookup, with up to three web calls per question. This separate role receives the question without arm predictions. Review these provisional answers and their cited sources before using them as references. Record unresolved questions explicitly. For grading, supply one separate JSONL file with `id` and `answer` for every question via `--references`. Use the same file for every arm. The grader sees only the question, reference and answer. It can return correct, partial, wrong or review. Audit disagreements and unsupported citations separately. Sharing a provider across roles can correlate their errors.

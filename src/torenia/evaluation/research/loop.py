@@ -6,11 +6,40 @@ import math
 from collections.abc import Callable
 
 from ..predict import ask
-from .journal import Journal, Json
-from .provider import call
+from .journal import Journal, Json, key
+from .provider import SPLIT, SPLIT_FIELDS, call
 
 STOP = "提示された根拠全体から、質問の全項目に矛盾なく回答できるか。"
 RANK = "この一件だけで質問に答えられる度合いを選ぶ。"
+SUBQUERY = "この一件だけで指定された個別の問いに答えられるか。"
+POLICIES = ("retain", "focus")
+MIN_COVERAGE = 0.5
+
+
+def strategy(name: str) -> Json:
+    if name not in POLICIES:
+        raise ValueError("unknown coverage strategy")
+    return {"coverage": name, "coverage_version": key([1, SPLIT, SPLIT_FIELDS, SUBQUERY, MIN_COVERAGE])}
+
+
+def requirements(result: Json) -> list[str]:
+    parts = result["requirements"]
+    if not isinstance(parts, list) or not all(isinstance(x, str) for x in parts):
+        raise ValueError("invalid requirement format")
+    clean = [x.strip() for x in parts]
+    if not (2 <= len(clean) <= 3 and len(set(clean)) == len(clean) and all(0 < len(x) <= 400 for x in clean)):
+        return []
+    return clean
+
+
+def reserve(values: list[float], scores: list[list[float]]) -> list[int]:
+    """Keep the strongest witness per requirement, then fill and order by usefulness."""
+    order = sorted(range(len(values)), key=lambda i: -values[i])
+    winners = [max(order, key=row.__getitem__) for row in scores]
+    chosen = set(list(dict.fromkeys(winners + order))[:3])
+    return [i for i in order if i in chosen]
+
+
 LEVELS = ("対象が違う", "対象は同じだが答えはない", "一部のみ答えている", "すべて答えている")
 
 
@@ -38,14 +67,17 @@ def record(question: str, docs: list[Json], rank: bool) -> Json:
 
 
 class Torenia:
-    def __init__(self, journal: Journal, server: str, gguf: str, threshold: float) -> None:
+    def __init__(self, journal: Journal, server: str, gguf: str, threshold: float, coverage: str | None = None) -> None:
         self.journal = journal
         self.server = server.rstrip("/")
         self.gguf = gguf
         self.threshold = threshold
+        self.coverage = coverage
 
-    def predict(self, question: str, docs: list[Json], rank: bool) -> list[float]:
+    def predict(self, question: str, docs: list[Json], rank: bool, *, subquery: bool = False) -> list[float]:
         item = record(question, docs, rank)
+        if subquery:
+            item["input"]["instructions"] = SUBQUERY
         result = self.journal.invoke(
             "torenia", {"model": self.gguf, **item}, lambda: {"scores": ask(self.server, item)}
         )
@@ -58,17 +90,26 @@ class Torenia:
     def __call__(self, question: str, pool: list[Json]) -> Json:
         probabilities = [self.predict(question, [doc], True) for doc in pool]
         scores = [sum(i * p for i, p in enumerate(ps)) for ps in probabilities]
-        keep = sorted(range(len(pool)), key=lambda n: -scores[n])[:3]
+        parts: list[str] = []
+        if self.coverage:
+            parts = requirements(call(self.journal, "split", {"question": question}))
+        matrix = [[self.predict(part, [doc], False, subquery=True)[1] for doc in pool] for part in parts]
+        keep = reserve(scores, matrix)
+        missing = [part for part, row in zip(parts, matrix, strict=True) if max(row) < MIN_COVERAGE]
+        extra: Json = {}
+        if self.coverage:
+            extra = dict(requirements=parts, requirement_scores=matrix, missing=missing, coverage=self.coverage)
         p = self.predict(question, [pool[i] for i in keep], False)[1]
         clipped = max(1e-9, min(1 - 1e-9, p))
         z = math.log(clipped / (1 - clipped))
         return dict(
             keep=[i + 1 for i in keep],
-            stop=z >= self.threshold,
+            stop=z >= self.threshold and not (self.coverage == "focus" and missing),
             logit=z,
             p=p,
             values=scores,
             probabilities=probabilities,
+            **extra,
         )
 
 
@@ -94,7 +135,10 @@ def run(question: str, rounds: int, journal: Journal, select: Callable[[str, lis
     for _ in range(rounds):
         start = len(journal.trace)
         if trace:
-            plan = call(journal, "plan", dict(**state(question, selected), past_queries=[t["query"] for t in trace]))
+            request = dict(**state(question, selected), past_queries=[t["query"] for t in trace])
+            if trace[-1].get("coverage") == "focus" and trace[-1].get("missing"):
+                request["missing_requirements"] = trace[-1]["missing"]
+            plan = call(journal, "plan", request)
             query = plan["query"].strip()
             if not query or len(query) > 500:
                 raise ValueError("invalid follow-up query")

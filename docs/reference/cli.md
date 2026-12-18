@@ -679,9 +679,9 @@ Run or replay a web search loop with a decision model.
 ```text
 usage: torenia research [-h] --questions QUESTIONS --directory DIRECTORY --run RUN
                         [--policy {torenia,reader,reference}] [--rounds {1,2,3,4,5,6}]
-                        [--threshold THRESHOLD] [--from-run FROM_RUN] [--answer-at ANSWER_AT]
-                        [--server SERVER] [--gguf GGUF] [--live] [--budget-usd BUDGET_USD]
-                        [--limit LIMIT] [--references REFERENCES]
+                        [--threshold THRESHOLD] [--coverage {retain,focus}] [--from-run FROM_RUN]
+                        [--answer-at ANSWER_AT] [--server SERVER] [--gguf GGUF] [--live]
+                        [--budget-usd BUDGET_USD] [--limit LIMIT] [--references REFERENCES]
 
 Compare search decisions on public questions with a live web API or replay their saved calls.
 
@@ -700,6 +700,9 @@ options:
   --rounds {1,2,3,4,5,6}
   --threshold THRESHOLD
                         raw stop logit fixed on development data
+  --coverage {retain,focus}
+                        reserve evidence per independent requirement, optionally seek missing
+                        facts
   --from-run FROM_RUN   replay a recorded torenia run for --answer-at
   --answer-at ANSWER_AT
                         answer using only the evidence kept at this one-based round

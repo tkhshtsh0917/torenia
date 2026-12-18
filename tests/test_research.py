@@ -318,3 +318,72 @@ def test_paired_review(tmp_path: Path) -> None:
     (folder / "1.grade.json").unlink()
     with pytest.raises(ValueError, match="complete grades"):
         report(tmp_path, items, names, blind=path)
+
+
+def test_requirements_and_reservation() -> None:
+    for parts in [[], ["one"], ["a", " a "], ["a", " "], ["a", "b", "c", "d"], ["x" * 401, "y"]]:
+        assert loop.requirements({"requirements": parts}) == []
+    with pytest.raises(ValueError):
+        loop.requirements({"requirements": "ab"})
+    assert loop.requirements({"requirements": [" a ", "b"]}) == ["a", "b"]
+    assert loop.reserve([1, 3, 2, 1], []) == [1, 2, 0]
+    # Tied probabilities use utility and retrieval order. A shared witness takes one slot.
+    assert loop.reserve([1, 3, 2, 1], [[1, 1, 0, 0], [1, 0, 0, 1], [0, 0, 0, 1]]) == [1, 0, 3]
+    assert loop.reserve([1, 3, 2, 1], [[0, 0, 0, 1]] * 3) == [1, 2, 3]
+
+
+def test_focus_and_replay(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    roles: list[str] = []
+
+    def stub(payload: Json) -> Json:
+        output: list[Json] = []
+        if "tools" in payload:
+            role = "search"
+            output.append(dict(type="web_search_call", action=dict(queries=["Q"])))
+            content = cited(["A", "A2", "A3"] if not roles else ["B"])
+        else:
+            role = payload["text"]["format"]["name"]
+            data = json.loads(payload["input"])
+            if role == "split":
+                assert data == {"question": "Q"}
+                result: Json = dict(requirements=["A?", "B?"])
+            elif role == "plan":
+                assert data["missing_requirements"] == ["B?"]
+                result = dict(query="find B")
+            else:
+                assert role == "answer" and set(data) == {"question", "evidence"}
+                result = dict(answer="answer", citations=[1])
+            content = dict(type="output_text", text=json.dumps(result))
+        roles.append(role)
+        output.append(dict(type="message", content=[content]))
+        return dict(status="completed", model=MODEL, usage=dict(input_tokens=10, output_tokens=5), output=output)
+
+    def predict(url: str, item: Json) -> float | list[float]:
+        inp = item["input"]
+        state = inp["state"]
+        text = state["evidence"][0]["text"]
+        if inp["instructions"] == loop.SUBQUERY:
+            return 0.5 if state["question"] == text + "?" else 0.1
+        if inp["type"] == "score":
+            return [1, 0, 0, 0] if text == "B" else [0, 0, 0, 1]
+        return 0.99
+
+    monkeypatch.setattr(provider, "responses", stub)
+    monkeypatch.setattr(loop, "ask", predict)
+    db = tmp_path / "calls.sqlite3"
+    live = Journal(db, live=True, budget=2)
+    try:
+        retain = loop.run("Q", 3, live, loop.Torenia(live, "", "model", 0, "retain"))
+        assert len(retain["trace"]) == 1 and retain["trace"][0]["missing"] == ["B?"]
+        result = loop.run("Q", 3, live, loop.Torenia(live, "", "model", 0, "focus"))
+        first, second = result["trace"]
+        assert not first["stop"] and first["p"] == 0.99
+        assert second["stop"] and second["keep"] == [1, 2, 4] and not second["missing"]
+        assert roles == ["search", "split", "answer", "plan", "search", "answer"]
+    finally:
+        live.close()
+    offline = Journal(db, live=False)
+    try:
+        assert loop.run("Q", 3, offline, loop.Torenia(offline, "", "model", 0, "focus")) == result
+    finally:
+        offline.close()

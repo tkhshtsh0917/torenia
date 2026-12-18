@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 from .journal import MODEL, Journal, Json, key, pinned
-from .loop import LEVELS, RANK, STOP, Torenia, answer, judge, run
+from .loop import LEVELS, POLICIES, RANK, STOP, Torenia, answer, judge, run, strategy
 from .provider import PROMPTS, SAFETY, SCHEMAS, call
 from .rounds import evidence, prefixes
 
@@ -70,6 +70,11 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--policy", choices=("torenia", "reader", "reference"), default="torenia")
     p.add_argument("--rounds", type=int, choices=range(1, 7), default=3)
     p.add_argument("--threshold", type=float, help="raw stop logit fixed on development data")
+    p.add_argument(
+        "--coverage",
+        choices=POLICIES,
+        help="reserve evidence per independent requirement, optionally seek missing facts",
+    )
     p.add_argument("--from-run", help="replay a recorded torenia run for --answer-at")
     p.add_argument("--answer-at", type=int, help="answer using only the evidence kept at this one-based round")
     p.add_argument("--server", default="http://127.0.0.1:8080")
@@ -108,6 +113,8 @@ def main() -> None:
     if (args.from_run is None) != (args.answer_at is None):
         raise ValueError("use --from-run and --answer-at together")
     derived = args.from_run is not None
+    if args.coverage and (derived or args.policy != "torenia"):
+        raise ValueError("coverage requires an original torenia run")
     protocol = {
         "questions": key(items),
         "version": 1,
@@ -143,10 +150,14 @@ def main() -> None:
         out.mkdir(parents=True, exist_ok=True, mode=0o700)
     if not derived:
         config = dict(policy=args.policy, threshold=args.threshold, gguf=digest)
+        if args.coverage:
+            config.update(strategy(args.coverage))
     pinned(out / "config.json", config, replay=not args.live)
     journal = Journal(root / "calls.sqlite3", live=args.live, budget=args.budget_usd or 0)
     select = (
-        Torenia(journal, args.server, digest, float(args.threshold)) if digest and args.threshold is not None else None
+        Torenia(journal, args.server, digest, float(args.threshold), args.coverage)
+        if digest and args.threshold is not None
+        else None
     )
     try:
         for i, item in enumerate(items[: args.limit], 1):
