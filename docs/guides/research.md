@@ -82,3 +82,30 @@ Use the separate reference file and inspect the sources to resolve questionable 
 torenia research report --questions questions.jsonl --directory runs/web \
   --runs control candidate --baseline control --reviewed private-review.jsonl
 ```
+
+## Follow the same questions across rounds
+
+To track evidence and the local sufficiency score, use a completed run. Here `forced` is a three-round torenia run with `--threshold 30`.
+
+```bash
+torenia research report --directory runs/web --questions questions.jsonl \
+  --runs forced --by-round
+```
+
+- `reached` counts the paths still present in each round. The evidence means use the same `complete` paths that reached the configured limit. In a normal stopping run, these can be a small and unusually difficult subset.
+- `mean_candidates` counts the cumulative deduplicated summaries. `mean_distinct_urls` counts exact URLs in the pool, so separate fragments or query strings can count twice. `mean_new_selected` counts newly retrieved summaries among the selected items. Repeated facts can appear in different summaries.
+- `mean_sufficiency` uses only the `scored` questions with a local score at every round. Empty pools have no score. `increased`, `decreased` and `unchanged` count changes from the preceding round. A higher raw score means the model judges the retained evidence more sufficient. Check final correctness separately.
+
+For a fixed search path, answer again from the evidence available at each earlier round. Give each snapshot a new run name. Use the source run's original `--rounds` limit (default 3). Replay verifies all requested paths against the original journal before making any new calls. All paths must reach the requested round. A fresh answer sees only the question and the selected documents at that point. It never affects subsequent searches.
+
+```bash
+for n in 1 2; do
+  torenia research --directory runs/web --questions questions.jsonl \
+    --from-run forced --answer-at "$n" --run "after-$n" \
+    --references references.jsonl --live --budget-usd 2
+done
+torenia research report --directory runs/web --questions questions.jsonl \
+  --runs after-1 after-2 forced --baseline after-1 --by-round
+```
+
+This mode needs no local server. Only missing answers and grades can incur charges. The budget applies to all runs in the directory. Remove `--live` to verify a saved snapshot offline. Reference answers should be identical across all graded runs. Use the same blind review across snapshots to investigate gains and losses.

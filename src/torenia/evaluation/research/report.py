@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import questions
 from .journal import Json, key
+from .rounds import trajectory
 
 
 def tally(rows: list[Json], rounds: int) -> Json:
@@ -71,6 +72,7 @@ def report(
     baseline: str | None = None,
     blind: Path | None = None,
     reviewed: Path | None = None,
+    by_round: bool = False,
 ) -> Json:
     protocol = json.loads((root / "protocol.json").read_text(encoding="utf-8"))
     if protocol["questions"] != key(items) or len(set(names)) != len(names):
@@ -78,6 +80,7 @@ def report(
     result: Json = {}
     gold: dict[str, str] = {}
     runs: dict[str, list[Json]] = {}
+    limits: dict[str, int] = {}
     unique: dict[str, Json] = {}
     if baseline is not None and (baseline not in names or len(names) < 2):
         raise ValueError("include the baseline and at least one other run")
@@ -87,13 +90,19 @@ def report(
         path = root / "runs" / name
         if path.resolve().parent != (root / "runs").resolve():
             raise ValueError("invalid arm directory")
-        if json.loads((path / "config.json").read_text(encoding="utf-8"))["policy"] == "reference":
+        config = json.loads((path / "config.json").read_text(encoding="utf-8"))
+        limits[name] = config.get("answer_at", protocol["rounds"])
+        if config["policy"] == "reference":
             raise ValueError("reference is not a search arm")
         rows = []
         for item in items:
             uid = item["id"]
             r = json.loads((path / (uid + ".json")).read_text(encoding="utf-8"))
-            if uid != r["id"] or not 1 <= len(r["trace"]) <= protocol["rounds"]:
+            if (
+                uid != r["id"]
+                or not 1 <= len(r["trace"]) <= limits[name]
+                or ("answer_at" in config and len(r["trace"]) != limits[name])
+            ):
                 raise ValueError("mismatched run")
             grade_file = path / (uid + ".grade.json")
             if grade_file.exists():
@@ -124,17 +133,19 @@ def report(
             for r in rows:
                 r["grade"] = "correct" if decisions[r["review_key"]] else "not_correct"
     for name, rows in runs.items():
-        stats = tally(rows, protocol["rounds"])
+        stats = tally(rows, limits[name])
         if stats.get("graded", len(items)) != len(items):
             raise ValueError("incomplete grades")
         result[name] = {"all": stats}
+        if by_round:
+            result[name]["by_round"] = trajectory(rows, limits[name])
         if reviewed:
             result[name]["reviewed"] = True
         if baseline and name != baseline:
             result[name]["paired"] = dict(baseline=baseline, **paired(runs[baseline], rows))
         for field in ("domain", "type"):
             result[name][field] = {
-                label: tally([r for r in rows if r[field] == label], protocol["rounds"])
+                label: tally([r for r in rows if r[field] == label], limits[name])
                 for label in sorted({r[field] for r in rows})
             }
     return result
@@ -146,12 +157,19 @@ def main() -> None:
     p.add_argument("--directory", type=Path, required=True)
     p.add_argument("--runs", nargs="+", required=True, help="completed arm names")
     p.add_argument("--baseline", help="compare each other graded run to this member of --runs")
+    p.add_argument("--by-round", action="store_true", help="show evidence and sufficiency for matched search paths")
     review = p.add_mutually_exclusive_group()
     review.add_argument("--blind", type=Path, help="write a new private JSONL of distinct answers to review")
     review.add_argument("--reviewed", type=Path, help="score with a completed blind review, preserving API grades")
     a = p.parse_args()
     result = report(
-        a.directory, questions(a.questions), a.runs, baseline=a.baseline, blind=a.blind, reviewed=a.reviewed
+        a.directory,
+        questions(a.questions),
+        a.runs,
+        baseline=a.baseline,
+        blind=a.blind,
+        reviewed=a.reviewed,
+        by_round=a.by_round,
     )
     if not a.blind:
         print(json.dumps(result, indent=2, ensure_ascii=False))

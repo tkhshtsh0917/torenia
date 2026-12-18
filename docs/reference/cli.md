@@ -679,8 +679,9 @@ Run or replay a web search loop with a decision model.
 ```text
 usage: torenia research [-h] --questions QUESTIONS --directory DIRECTORY --run RUN
                         [--policy {torenia,reader,reference}] [--rounds {1,2,3,4,5,6}]
-                        [--threshold THRESHOLD] [--server SERVER] [--gguf GGUF] [--live]
-                        [--budget-usd BUDGET_USD] [--limit LIMIT] [--references REFERENCES]
+                        [--threshold THRESHOLD] [--from-run FROM_RUN] [--answer-at ANSWER_AT]
+                        [--server SERVER] [--gguf GGUF] [--live] [--budget-usd BUDGET_USD]
+                        [--limit LIMIT] [--references REFERENCES]
 
 Compare search decisions on public questions with a live web API or replay their saved calls.
 
@@ -699,6 +700,9 @@ options:
   --rounds {1,2,3,4,5,6}
   --threshold THRESHOLD
                         raw stop logit fixed on development data
+  --from-run FROM_RUN   replay a recorded torenia run for --answer-at
+  --answer-at ANSWER_AT
+                        answer using only the evidence kept at this one-based round
   --server SERVER
   --gguf GGUF           GGUF loaded by the local server, checked in live mode
   --live                allow paid calls and local inference on cache misses
@@ -715,7 +719,7 @@ Report search outcomes by domain and question type.
 
 ```text
 usage: torenia research report [-h] --questions QUESTIONS --directory DIRECTORY --runs RUNS
-                               [RUNS ...] [--baseline BASELINE]
+                               [RUNS ...] [--baseline BASELINE] [--by-round]
                                [--blind BLIND | --reviewed REVIEWED]
 
 Summarize completed research arms on the same questions. Never read a partial arm as complete.
@@ -727,6 +731,7 @@ options:
   --runs RUNS [RUNS ...]
                         completed arm names
   --baseline BASELINE   compare each other graded run to this member of --runs
+  --by-round            show evidence and sufficiency for matched search paths
   --blind BLIND         write a new private JSONL of distinct answers to review
   --reviewed REVIEWED   score with a completed blind review, preserving API grades
 ```

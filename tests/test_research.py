@@ -116,6 +116,45 @@ def test_live_and_offline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
     with sqlite3.connect(db) as con:
         assert con.execute("select sum(usd) from costs").fetchone()[0] == pytest.approx(0.0215)
 
+    # Derive a first-round answer from the journal without exposing later evidence.
+    def earlier(payload: Json) -> Json:
+        assert "tools" not in payload and "5m" not in payload["input"]
+        assert payload["text"]["format"]["name"] == "answer"
+        assert "町は青町" in payload["input"]
+        msg = dict(type="output_text", text=json.dumps(dict(answer="不明", citations=[])))
+        return dict(
+            status="completed",
+            model=MODEL,
+            usage=dict(input_tokens=10, output_tokens=5),
+            output=[dict(type="message", content=[msg])],
+        )
+
+    monkeypatch.setattr(provider, "responses", earlier)
+    short = [
+        "research",
+        "--questions",
+        str(q),
+        "--directory",
+        str(tmp_path),
+        "--run",
+        "a1",
+        "--from-run",
+        "a",
+        "--answer-at",
+    ]
+    live = ["--live", "--budget-usd", "1"]
+    with pytest.raises(ValueError, match="stopped before"):
+        main([*short, "3", *live])
+    with pytest.raises(ValueError, match="together"):
+        main(short[:-1])
+    main([*short, "1", *live])
+    first = json.loads((tmp_path / "runs/a1/q.json").read_text())
+    assert first["trace"] == result["trace"][:1] and first["answer"] == "不明"
+    assert len(first["evidence"]) == 3 and "5m" not in str(first)
+    summary = report(tmp_path, research.questions(q), ["a", "a1"], by_round=True)
+    assert summary["a"]["by_round"]["complete"] == 0
+    assert summary["a1"]["by_round"]["steps"][0]["mean_sufficiency"] == 0.1
+
     def fail(*args: Any) -> None:
         pytest.fail("an offline replay tried to make a call")
 
@@ -123,12 +162,35 @@ def test_live_and_offline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr(provider, "responses", fail)
     monkeypatch.setattr(loop, "ask", fail)
     main(args)
+    main([*short, "1"])
+    with pytest.raises(ValueError, match="original torenia"):
+        main([*short[:6], "nested", "--from-run", "a1", "--answer-at", "1"])
     with pytest.raises(ValueError, match="mismatch"):
         main([*args, "--threshold", "1"])
     with sqlite3.connect(db) as con:
         con.execute("update calls set checksum='changed'")
     with pytest.raises(ValueError, match="damaged"):
         main(args)
+    with pytest.raises(ValueError, match="damaged"):
+        main([*short, "1"])
+
+
+def test_round_cohorts() -> None:
+    from torenia.evaluation.research.rounds import trajectory
+
+    doc = {"source": "s", "title": "t", "text": "a", "url": "https://s.test/"}
+    empty: Json = dict(documents=[], keep=[])
+    first: Json = dict(documents=[doc], keep=[1], p=0.75)
+    second: Json = dict(documents=[doc, doc | {"text": "b"}], keep=[2], p=0.2)
+    rows = [dict(trace=s) for s in [[first, second], [first], [empty, first], [first, first]]]
+    summary = trajectory(rows, 2)
+    assert summary["complete"] == 3 and summary["scored"] == 2
+    a, b = summary["steps"]
+    assert a["reached"] == 4 and b["reached"] == 3
+    assert b["mean_candidates"] == pytest.approx(4 / 3) and b["mean_distinct_urls"] == 1
+    assert b["mean_new_selected"] == pytest.approx(2 / 3)
+    assert a["mean_sufficiency"] == 0.75 and b["mean_sufficiency"] == pytest.approx(0.475)
+    assert (b["increased"], b["decreased"], b["unchanged"]) == (0, 1, 1)
 
 
 def test_reserve_and_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

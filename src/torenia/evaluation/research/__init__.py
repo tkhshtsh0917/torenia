@@ -17,8 +17,9 @@ from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 from .journal import MODEL, Journal, Json, key, pinned
-from .loop import LEVELS, RANK, STOP, Torenia, judge, run
+from .loop import LEVELS, RANK, STOP, Torenia, answer, judge, run
 from .provider import PROMPTS, SAFETY, SCHEMAS, call
+from .rounds import evidence, prefixes
 
 
 def questions(path: Path) -> list[Json]:
@@ -69,6 +70,8 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--policy", choices=("torenia", "reader", "reference"), default="torenia")
     p.add_argument("--rounds", type=int, choices=range(1, 7), default=3)
     p.add_argument("--threshold", type=float, help="raw stop logit fixed on development data")
+    p.add_argument("--from-run", help="replay a recorded torenia run for --answer-at")
+    p.add_argument("--answer-at", type=int, help="answer using only the evidence kept at this one-based round")
     p.add_argument("--server", default="http://127.0.0.1:8080")
     p.add_argument("--gguf", type=Path, help="GGUF loaded by the local server, checked in live mode")
     p.add_argument("--live", action="store_true", help="allow paid calls and local inference on cache misses")
@@ -102,8 +105,9 @@ def main() -> None:
             raise ValueError("expected one reviewed reference per ID")
     root = args.directory
     out = root / "runs" / args.run
-    if args.live:
-        out.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if (args.from_run is None) != (args.answer_at is None):
+        raise ValueError("use --from-run and --answer-at together")
+    derived = args.from_run is not None
     protocol = {
         "questions": key(items),
         "version": 1,
@@ -111,9 +115,20 @@ def main() -> None:
         "rounds": args.rounds,
         "prompts": key([SAFETY, PROMPTS, SCHEMAS, STOP, RANK, LEVELS]),
     }
-    pinned(root / "protocol.json", protocol, replay=not args.live)
+    if args.live and not derived:
+        root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    pinned(root / "protocol.json", protocol, replay=derived or not args.live)
     digest = None
-    if args.policy == "torenia":
+    if derived:
+        if (
+            args.policy != "torenia"
+            or args.threshold is not None
+            or args.gguf
+            or args.from_run.casefold() == args.run.casefold()
+        ):
+            raise ValueError("use a new run name and inherit the source model and threshold")
+        config, paths = prefixes(root, args.from_run, items[: args.limit], args.rounds, args.answer_at)
+    elif args.policy == "torenia":
         if args.threshold is None or not math.isfinite(args.threshold):
             raise ValueError("torenia requires a finite stop logit")
         if args.live:
@@ -124,7 +139,11 @@ def main() -> None:
             digest = json.loads((out / "config.json").read_text())["gguf"]
     elif args.threshold is not None or args.gguf:
         raise ValueError("threshold and GGUF only apply to torenia")
-    pinned(out / "config.json", dict(policy=args.policy, threshold=args.threshold, gguf=digest), replay=not args.live)
+    if args.live:
+        out.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if not derived:
+        config = dict(policy=args.policy, threshold=args.threshold, gguf=digest)
+    pinned(out / "config.json", config, replay=not args.live)
     journal = Journal(root / "calls.sqlite3", live=args.live, budget=args.budget_usd or 0)
     select = (
         Torenia(journal, args.server, digest, float(args.threshold)) if digest and args.threshold is not None else None
@@ -134,7 +153,11 @@ def main() -> None:
             uid = item["id"]
             q = item["question"]
             journal.trace.clear()
-            if args.policy == "reference":
+            if derived:
+                steps = paths[uid]
+                journal.trace.extend(k for step in steps for k in step["calls"])
+                result = answer(q, steps, evidence(steps), journal)
+            elif args.policy == "reference":
                 result = call(journal, "reference", {"question": q})
             else:
                 result = run(q, args.rounds, journal, select)

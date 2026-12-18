@@ -77,11 +77,19 @@ def check_ids(ids: list[int], n: int) -> None:
         raise ValueError("invalid source indices")
 
 
+def extend(pool: list[Json], seen: set[tuple[str, str, str]], docs: list[Json]) -> None:
+    for doc in docs:
+        identity = (doc["source"], doc["title"], doc["text"])
+        if identity not in seen:
+            pool.append(doc)
+            seen.add(identity)
+
+
 def run(question: str, rounds: int, journal: Journal, select: Callable[[str, list[Json]], Json] | None) -> Json:
     query = question
     pool: list[Json] = []
     selected: list[Json] = []
-    seen = set()
+    seen: set[tuple[str, str, str]] = set()
     trace: list[Json] = []
     for _ in range(rounds):
         start = len(journal.trace)
@@ -91,11 +99,7 @@ def run(question: str, rounds: int, journal: Journal, select: Callable[[str, lis
             if not query or len(query) > 500:
                 raise ValueError("invalid follow-up query")
         web = call(journal, "search", {"query": query})
-        for doc in web["documents"]:
-            identity = (doc["source"], doc["title"], doc["text"])
-            if identity not in seen:
-                pool.append(doc)
-                seen.add(identity)
+        extend(pool, seen, web["documents"])
         if not pool:
             decision: Json = {"keep": [], "stop": False}
         elif select is None:
@@ -110,6 +114,10 @@ def run(question: str, rounds: int, journal: Journal, select: Callable[[str, lis
         trace.append(dict(query=query, **web, **decision, calls=journal.trace[start:]))
         if decision["stop"]:
             break
+    return answer(question, trace, selected, journal)
+
+
+def answer(question: str, trace: list[Json], selected: list[Json], journal: Journal) -> Json:
     if selected:
         response = call(journal, "answer", state(question, selected))
     else:
