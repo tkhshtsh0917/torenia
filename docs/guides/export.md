@@ -37,6 +37,20 @@ git checkout 1014775c8a10e52d2cc3189a13d3b9437fa0213c
 cmake -B build && cmake --build build --target llama-quantize llama-server -j
 ```
 
+## Prepare several sizes for a release
+
+Omitting `--quantizations` produces BF16, Q8_0 and Q6_K. A bare `--quantizations` keeps only BF16. To prepare a wider comparison in a fresh output directory, list the formats explicitly.
+
+```bash
+uv run torenia export gguf --export runs/main-soup --llama-cpp /path/to/llama.cpp \
+    --output-dir runs/gguf-candidates --name torenia-4b \
+    --quantizations Q8_0 Q6_K Q5_K_M Q5_K_S Q4_K_M Q4_K_S Q3_K_L Q3_K_M Q3_K_S Q2_K
+```
+
+The exporter also accepts Q5_0, Q4_0, IQ4_XS and IQ4_NL. Each conversion starts from the same BF16 file with the decision metadata. This recipe uses [llama.cpp's static quantization](https://github.com/ggml-org/llama.cpp/blob/master/tools/quantize/README.md) with no importance matrix. The file type describes a mixture of tensor precisions. The exporter checks the file type, tensor names and shapes, decision fields and tokenizer before recording the size and SHA-256 of each candidate.
+
+For each candidate, serve the exact file and test every decision type the model supports. Repeat [calibration](calibrate.md) on the same calibration questions for every file, then compare on disjoint questions. Record the measured search count, correct answers, early errors, probability calibration and disagreement with BF16. A compact file that loads successfully may still change the stopping policy. Include the tested server revision, file names, sizes, hashes, decision thresholds and any regressions in the model card. The export command runs locally and does not publish files.
+
 ## Check the served file
 
 With `llama-server` serving the GGUF, compare it with the export it came from on a few hundred rows:

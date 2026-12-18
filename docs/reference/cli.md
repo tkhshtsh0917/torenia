@@ -916,7 +916,8 @@ Convert an export to GGUF with the decision metadata.
 ```text
 usage: torenia export gguf [-h] --export EXPORT --llama-cpp LLAMA_CPP
                            [--quantize-binary QUANTIZE_BINARY] --output-dir OUTPUT_DIR
-                           [--name NAME] [--quantizations [{Q8_0,Q6_K,Q4_K_M} ...]]
+                           [--name NAME]
+                           [--quantizations [{Q8_0,Q6_K,Q5_K_M,Q5_K_S,Q4_K_M,Q4_K_S,Q3_K_L,Q3_K_M,Q3_K_S,Q2_K,Q5_0,Q4_0,IQ4_XS,IQ4_NL} ...]]
                            [--threads THREADS] [--keep-raw]
 
 Turn an export into the GGUF files llama.cpp serves at `/v1/systemone`.
@@ -949,7 +950,7 @@ options:
                         default: build/bin/llama-quantize of the checkout
   --output-dir OUTPUT_DIR
   --name NAME           file name stem of the GGUFs
-  --quantizations [{Q8_0,Q6_K,Q4_K_M} ...]
+  --quantizations [{Q8_0,Q6_K,Q5_K_M,Q5_K_S,Q4_K_M,Q4_K_S,Q3_K_L,Q3_K_M,Q3_K_S,Q2_K,Q5_0,Q4_0,IQ4_XS,IQ4_NL} ...]
   --threads THREADS
   --keep-raw            keep the GGUF from before the metadata was added
 ```

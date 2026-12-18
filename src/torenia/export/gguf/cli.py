@@ -16,7 +16,22 @@ from torenia.decision import read_contract
 from .copying import embed
 from .metadata import Json
 
-QUANTIZATIONS = ("Q8_0", "Q6_K", "Q4_K_M")
+QUANTIZATIONS = (
+    "Q8_0",
+    "Q6_K",
+    "Q5_K_M",
+    "Q5_K_S",
+    "Q4_K_M",
+    "Q4_K_S",
+    "Q3_K_L",
+    "Q3_K_M",
+    "Q3_K_S",
+    "Q2_K",
+    "Q5_0",
+    "Q4_0",
+    "IQ4_XS",
+    "IQ4_NL",
+)
 
 
 def sha256_of(path: Path) -> str:
@@ -42,13 +57,30 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def tensor_shapes(reader: Any) -> dict[str, tuple[int, ...]]:
+    # llama-quantize may spell out all four GGML dimensions, including trailing ones.
+    shapes = {}
+    for tensor in reader.tensors:
+        dims = tuple(map(int, tensor.shape))
+        if not 1 <= len(dims) <= 4 or min(dims) < 1:
+            raise ValueError("invalid GGML dimensions")
+        shapes[tensor.name] = dims + (1,) * (4 - len(dims))
+    if not shapes or len(shapes) != len(reader.tensors):
+        raise ValueError("empty or duplicate tensor names")
+    return shapes
+
+
 def quantize(args: argparse.Namespace, bf16: Path, binary: Path, gguf: Any) -> dict[str, Json]:
     """Quantize the BF16 GGUF into each kind, and check that the decision metadata and the tokenizer survived.
 
     Raises:
-        ValueError: if a kept field or the number of tensors changed in quantization.
+        ValueError: if the file type, decision fields, tokenizer or tensor layout do not match.
     """
     source = gguf.GGUFReader(bf16)
+    shapes = tensor_shapes(source)
+    file_type = source.get_field("general.file_type")
+    if file_type is None or file_type.contents() != gguf.LlamaFileType.MOSTLY_BF16:
+        raise ValueError("expected a BF16 source")
     kept = {k: f.contents() for k, f in source.fields.items() if ".decision." in k or k.startswith("tokenizer.")}
     artifacts = {bf16.name: dict(sha256=sha256_of(bf16), bytes=bf16.stat().st_size)}
 
@@ -61,8 +93,11 @@ def quantize(args: argparse.Namespace, bf16: Path, binary: Path, gguf: Any) -> d
             field = reader.get_field(key)
             if field is None or field.contents() != value:
                 raise ValueError(f"{kind}: {key} changed in quantization")
-        if len(reader.tensors) != len(source.tensors):
-            raise ValueError(f"{kind}: the number of tensors changed")
+        if tensor_shapes(reader) != shapes:
+            raise ValueError(f"{kind}: tensor names or shapes changed")
+        actual = reader.get_field("general.file_type")
+        if actual is None or actual.contents() != getattr(gguf.LlamaFileType, "MOSTLY_" + kind):
+            raise ValueError(f"{kind}: unexpected GGUF file type")
 
         artifacts[path.name] = dict(sha256=sha256_of(path), bytes=path.stat().st_size)
 
