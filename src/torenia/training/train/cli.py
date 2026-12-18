@@ -21,6 +21,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--fraction", type=float, default=1.0, help="share of the training settings to use")
     parser.add_argument("--max-steps", type=int)
+    parser.add_argument("--batch-size", type=int, default=Recipe.batch_size, help="training rows per microbatch")
+    parser.add_argument(
+        "--gradient-accumulation",
+        type=int,
+        default=Recipe.gradient_accumulation,
+        help="microbatches per optimizer step",
+    )
     parser.add_argument("--learning-rate", type=float, default=Recipe.learning_rate, help="LoRA learning rate")
     parser.add_argument("--rank", type=int, default=Recipe.rank, help="LoRA rank")
     parser.add_argument("--alpha", type=int, default=Recipe.alpha, help="LoRA scaling numerator")
@@ -61,9 +68,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 def check(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     """Refuse options that do not go together, or a base model that is not pinned."""
-    for key in ("rank", "alpha", "max_length"):
+    for key in ("rank", "alpha", "max_length", "batch_size", "gradient_accumulation"):
         if getattr(args, key) < 1:
             parser.error(f"--{key.replace('_', '-')} must be positive")
+    if args.group_batches and args.batch_size != 2:
+        parser.error("--group-batches requires --batch-size 2")
     if not math.isfinite(args.learning_rate) or args.learning_rate <= 0:
         parser.error("--learning-rate must be finite and positive")
     for key in ("head_learning_rate", "pool_weight", "brier"):
@@ -95,6 +104,8 @@ def check(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
 def recipe_of(args: argparse.Namespace) -> Recipe:
     return Recipe(
         seed=args.seed,
+        batch_size=args.batch_size,
+        gradient_accumulation=args.gradient_accumulation,
         learning_rate=args.learning_rate,
         rank=args.rank,
         alpha=args.alpha,

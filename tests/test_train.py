@@ -223,11 +223,22 @@ def cli_recipe(*flags: str) -> train.Recipe:
         ("--lora-dropout", "1"),
         ("--pool-weight", "nan"),
         ("--max-length", "0"),
+        ("--batch-size", "0"),
+        ("--gradient-accumulation", "-1"),
     ],
 )
 def test_invalid_recipe(option: str, value: str) -> None:
     with pytest.raises(SystemExit):
         cli_recipe(option, value)
+
+
+def test_microbatch_recipe() -> None:
+    default = cli_recipe()
+    assert (default.batch_size, default.gradient_accumulation) == (2, 8)
+    recipe = cli_recipe("--batch-size", "8", "--gradient-accumulation", "2")
+    assert (recipe.batch_size, recipe.gradient_accumulation) == (8, 2)
+    with pytest.raises(SystemExit):
+        cli_recipe("--batch-size", "8", "--group-batches")
 
 
 def test_weighted_training_freezes_head_and_preserves_order(tmp_path: Path) -> None:

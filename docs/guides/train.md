@@ -32,6 +32,12 @@ that average next to the last step. `--export` writes the text-only export that 
 
 ## Adjusting the recipe
 
+`--batch-size` sets the number of training examples per microbatch. `--gradient-accumulation` sets how many
+microbatches contribute to each optimizer step. The last step can be shorter. For example, `--batch-size 8
+--gradient-accumulation 2` keeps the default of 16 examples per full step. Changing the microbatch size can
+change example order, padding and memory use. Keep both settings fixed when comparing targets. The paired
+sampler (`--group-batches`) requires a batch size of 2.
+
 `--learning-rate` sets the LoRA rate. Use `--rank`, `--alpha` and `--lora-dropout` to change its rank,
 scaling numerator and dropout probability (defaults 32, 64 and 0). The candidate head has a separate
 `--head-learning-rate` (default 1e-4). Set it to 0 to freeze the initial code rows during training.
