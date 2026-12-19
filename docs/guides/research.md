@@ -183,3 +183,9 @@ stop. The original result stays in the main trace. The separate
 `*.three.json` records a fresh draft and keyed check at the last round even
 if stopping was declined. Score this answer separately. Neither forced
 continuation nor citation audits belong in natural-path latency or cost.
+
+Use `citations.screen(journal, ballot, scoped=True)` to constrain each
+claim to its own passage IDs. For example, `claim2_p1` refers to the first
+excerpt for the second claim. An unsupported claim may return an empty list.
+A supported claim needs at least one valid passage. Keep this setting fixed
+across policies, including whenever a third review breaks a tie.

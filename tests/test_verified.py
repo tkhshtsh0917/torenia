@@ -188,3 +188,24 @@ def test_reader_cap(monkeypatch: pytest.MonkeyPatch) -> None:
     step = verified.run_verified(model, "q", policy="reader", keyed=True)["trace"][-1]
     assert step["requested"] == [6, 2, 3, 1]
     assert step["keep"] == [6, 2, 3]
+
+
+def test_scoped_passages(monkeypatch: pytest.MonkeyPatch) -> None:
+    src = dict(url="https://a", host="a", sha256="digest", passages=[dict(start=1, text="abc")])
+    ballot = dict(question="q", claims=[dict(text="a", sources=[src]), dict(text="b", sources=[src, src])])
+
+    def support(token: str) -> Json:
+        return dict(label="支持", ids=[token])
+
+    check = Mock(
+        side_effect=[
+            dict(complete=True, claim1=support("claim2_p1"), claim2=support("claim2_p2")),
+            dict(complete=True, claim1=support("claim1_p1"), claim2=support("claim2_p2")),
+        ]
+    )
+    monkeypatch.setattr(citations, "call", check)
+    assert not citations.assess(Mock(), ballot, 0, scoped=True)["accepted"]
+    assert citations.assess(Mock(), ballot, 0, scoped=True)["accepted"]
+    schema = check.call_args.kwargs["schema"]
+    assert schema["claim1"]["properties"]["ids"]["items"]["enum"] == ["claim1_p1"]
+    assert schema["claim2"]["properties"]["ids"]["items"]["enum"] == ["claim2_p1", "claim2_p2"]

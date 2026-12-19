@@ -48,7 +48,7 @@ def ballots(item: Json, result: Json, ref: Json, pages: Path) -> tuple[Json, Jso
     return content, dict(**common, claims=claims)
 
 
-def assess(j: Journal, ballot: Json, reviewer: int) -> Json:
+def assess(j: Journal, ballot: Json, reviewer: int, *, scoped: bool = False) -> Json:
     """Blind automated screening, with verbatim passage checks. Not independent human labels."""
     prompts = [
         "各主張の対象、数値、単位、時点を対応資料の抜粋で直接立証できるか。",
@@ -78,30 +78,45 @@ def assess(j: Journal, ballot: Json, reviewer: int) -> Json:
                 )
         if not entries:
             return {"accepted": False, "missing": True}
+        if scoped:
+            choices = [f"{name}_p{k}" for k in range(1, len(entries) + 1)]
+            for entry, token in zip(entries, choices, strict=True):
+                entry["id"] = token
+            fields["ids"] = {"type": "array", "items": {"type": "string", "enum": choices}}
         payload["claims"][name] = dict(text=c["text"], passages=entries)
-        schema[name] = {"type": "object", "properties": fields, "required": list(fields), "additionalProperties": False}
+        schema[name] = {
+            "type": "object",
+            "properties": fields.copy(),
+            "required": list(fields),
+            "additionalProperties": False,
+        }
     if not anchors:
         return {"accepted": False, "missing": True}
+    if scoped:
+        prompt += " 各主張に紐づく抜粋IDのみを使う。支持しない場合はidsを空にする。"
     result = call(j, "audit", payload, prompt=prompt, schema=schema)
     matches = []
     for name, rows in anchors.items():
         ids = result[name]["ids"]
+        if scoped:
+            lookup = {f"{name}_p{k}": k for k in range(1, len(rows) + 1)}
+            ids = [lookup.get(token, 0) if type(token) is str else 0 for token in ids]
         valid = result[name]["label"] == "支持" and all(type(n) is int and 1 <= n <= len(rows) for n in ids)
         matches.append([rows[n - 1] for n in ids] if valid else [])
     accepted = result["complete"] is True and all(matches)
     return dict(**result, anchors=matches, accepted=accepted)
 
 
-def screen(j: Journal, ballot: Json) -> Json:
+def screen(j: Journal, ballot: Json, *, scoped: bool = False) -> Json:
     """Two separate prompt passes. Use a third on disagreement, retain all ballots."""
     from .research.verified import required_host
 
     host = required_host(ballot["question"])
     if host and any(s["host"] != host for c in ballot["claims"] for s in c["sources"]):
         return {"accepted": False, "host_mismatch": True}
-    checks = [assess(j, ballot, i) for i in range(2)]
+    checks = [assess(j, ballot, i, scoped=scoped) for i in range(2)]
     if checks[0]["accepted"] != checks[1]["accepted"]:
-        checks.append(assess(j, ballot, 2))
+        checks.append(assess(j, ballot, 2, scoped=scoped))
     return {"accepted": sum(c["accepted"] for c in checks) >= 2, "reviews": checks}
 
 
