@@ -189,3 +189,33 @@ claim to its own passage IDs. For example, `claim2_p1` refers to the first
 excerpt for the second claim. An unsupported claim may return an empty list.
 A supported claim needs at least one valid passage. Keep this setting fixed
 across policies, including whenever a third review breaks a tie.
+
+### Isolating selection, stopping and evidence quality
+
+Use the optional helpers in `torenia.evaluation.source_review` on frozen
+three-round traces. Keep each question together when resampling. Earlier
+searches affect later candidates, so a replay with a different gate is a
+diagnostic. A deployment comparison also needs independent live trajectories.
+
+* Rebuild each candidate pool in first-seen order by document ID. Compare
+  selectors on the same prefix. Cap their ordered results at three documents.
+  The experimental `reserve_fresh` control keeps one new document if an
+  unsplit question otherwise retains only documents from earlier rounds.
+* Call `compare_stops(selector, question, selected)` on each ordered selection.
+  Both judges see the same documents. A draft is checked regardless of either
+  decision. Grade it separately and report premature stops and missed correct
+  answers separately. A failed reader call is missing data. A failed draft
+  does not prove the task was impossible.
+* For a fixed selection use `enrich(question, document, pages)` on each
+  document to append an exact window from the local page archive. Preserve
+  the original text for a paired control. Check the saved offsets and source
+  hash. Lexical overlap does not establish support.
+* After redrafting, `follow_up(question, answer, rounds)` returns a reason
+  and an optional Japanese search query. It does not make a request. Keep
+  the three-round cap and explicit host checks. The month check is a
+  heuristic and cannot assign a date to an entity. For a separate sensitivity
+  analysis pass `doubt=True` on low-confidence decisions.
+
+The helpers that call a provider inherit the journal's live flag and budget.
+Use the same content-addressed ledger across the comparisons. Keep grading
+references out of these inputs.
