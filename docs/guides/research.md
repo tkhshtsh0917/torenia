@@ -147,3 +147,39 @@ python -m torenia.evaluation.citations \
 ```
 
 Supply reviewed local page records named by the lowercase SHA-256 of the exact UTF-8 URL followed by `.json`. Each record gives `url`, the final URL in `final`, retrieval time in `when`, the original bytes' `sha256`, and extracted `text` or an `error`. Offsets refer to that text. Missing pages remain unverified. This command does not fetch sources. The optional Python function `citations.screen` sends short public excerpts for automated screening when its journal is live. Review disagreements and source coverage before interpreting results. Multiple passes of the same model can share mistakes.
+
+### Comparing search and calibration with keyed claim checks
+
+For a version 3 comparison add `--keyed` to the recheck command above. Omit
+`--references` to keep the answer key local and skip the API judge. Supplying
+that flag sends reference answers to the judge on live cache misses. The offline
+ballot command can still join references by question ID. Use a fresh study
+directory for each code revision and replay earlier studies at their original
+commit.
+
+Every candidate gets one field per claim, independent of how many sources it
+cites. Missing, extra or invalid fields cannot approve an answer. Duplicate
+JSON keys invalidate the response. Compare the following policies on the same
+initial search and question order, rotating the starting policy per question.
+
+| Policy | Evidence selection and stopping |
+| --- | --- |
+| rank | Rank documents by expected usefulness. |
+| retain | Reserve the best document for each independent requirement. |
+| scaled | Apply task temperatures before ranking and reserving documents. |
+| repair | Feed missing requirements and rejected claims into the next search. Include explicit host constraints. |
+| guard | Add a second check of entity, relationship, dates and comparison precision before answering. |
+| reader | Ask the reader alone to select evidence and decide whether to stop. Keep at most the first three IDs in its ordered list. |
+
+Use `--task-temps temperatures.json` to include scaled and apply the same
+temperatures to repair and guard. Without the file, repair and guard use unit
+task temperatures. Provide positive finite values for every question ID, e.g.
+`{"q1":{"usefulness":2.5,"subquery":1.5}}`. Fit these on separate questions.
+Temperature changes expected usefulness and can change the ranking. Binary
+scaling preserves the 0.5 boundary. Serve uncalibrated predictions.
+
+Use `--force-retain` to continue retain for three rounds even after a natural
+stop. The original result stays in the main trace. The separate
+`*.three.json` records a fresh draft and keyed check at the last round even
+if stopping was declined. Score this answer separately. Neither forced
+continuation nor citation audits belong in natural-path latency or cost.

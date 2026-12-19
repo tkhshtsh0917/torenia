@@ -10,13 +10,17 @@ from pathlib import Path
 from . import model, questions
 from .journal import MODEL, Journal, key, pinned
 from .loop import Torenia, judge
-from .verified import run_verified
+from .verified import draft, run_verified
 
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
-    for name in ("directory", "questions", "references"):
+    for name in ("directory", "questions"):
         p.add_argument("--" + name, type=Path, required=True)
+    p.add_argument("--references", type=Path, help="Optional public answers sent to the API judge")
+    p.add_argument("--keyed", action="store_true", help="Version 3 paired study with keyed claim checks")
+    p.add_argument("--task-temps", type=Path, help="Version 3 JSON mapping question ID to task temperatures")
+    p.add_argument("--force-retain", action="store_true", help="Also evaluate retain at round three")
     p.add_argument("--server", default="http://127.0.0.1:18668")
     p.add_argument("--gguf", type=Path)
     p.add_argument("--live", action="store_true")
@@ -39,9 +43,11 @@ def main() -> None:
         raise ValueError("invalid calibration")
     root = a.directory
     items = questions(a.questions)
-    refs = [json.loads(line) for line in a.references.read_text().splitlines()]
+    if not a.keyed and (a.task_temps or a.force_retain):
+        p.error("task temperatures and forced retain require --keyed")
+    refs = [json.loads(line) for line in a.references.read_text().splitlines()] if a.references else []
     ref = {r["id"]: r["answer"] for r in refs}
-    if len(refs) != len(items) or set(ref) != {x["id"] for x in items}:
+    if a.references and (len(refs) != len(items) or set(ref) != {x["id"] for x in items}):
         raise ValueError("reference mismatch")
     if a.live:
         if not a.gguf or not 0 <= a.outside < a.budget or not math.isfinite(a.budget):
@@ -51,12 +57,29 @@ def main() -> None:
     else:
         digest = json.loads((root / "protocol.json").read_text())["gguf"]
     policies = ["rank", "retain", "redirect"]
+    temps = {}
+    if a.keyed:
+        policies = ["rank", "retain", "repair", "guard", "reader"]
+        if a.task_temps:
+            temps = json.loads(a.task_temps.read_text())
+            if not isinstance(temps, dict) or set(temps) != {x["id"] for x in items}:
+                raise ValueError("temperature IDs do not match")
+            for row in temps.values():
+                for name in ("usefulness", "subquery"):
+                    if (
+                        not isinstance(row, dict)
+                        or type(row.get(name)) not in (int, float)
+                        or not math.isfinite(row[name])
+                        or row[name] <= 0
+                    ):
+                        raise ValueError("invalid task temperature")
+            policies.insert(2, "scaled")
     settings = dict(t=a.temperature, negative=a.negative, delta=a.delta)
     code = key([f.read_text() for f in sorted(Path(__file__).parent.glob("*.py"))])
     pinned(
         root / "protocol.json",
         dict(
-            version=2,
+            version=3 if a.keyed else 2,
             questions=key(items),
             refs=key(refs),
             gguf=digest,
@@ -64,6 +87,7 @@ def main() -> None:
             provider=MODEL,
             threshold=a.threshold,
             policies=policies,
+            **({"temperatures": key(temps)} if a.keyed else {}),
             **settings,
         ),
         replay=not a.live,
@@ -97,12 +121,34 @@ def main() -> None:
             for k in range(len(policies)):
                 arm = policies[(i + k) % len(policies)]
                 j.trace.clear()
-                result = run_verified(selector, q, policy=arm, force=a.force or i < a.force_first, **settings)
+                task = temps.get(uid, {}) if arm in ("scaled", "repair", "guard") else {}
+                force = a.force or i < a.force_first or (a.force_retain and arm == "retain")
+                result = run_verified(
+                    selector,
+                    q,
+                    policy="retain" if arm == "scaled" else arm,
+                    force=force,
+                    keyed=a.keyed,
+                    usefulness=task.get("usefulness", 1),
+                    subquery=task.get("subquery", 1),
+                    **settings,
+                )
                 file = root / arm / (uid + ".json")
                 natural = result | dict(trace=result["trace"][: result["rounds"]], id=uid)
                 pinned(file, natural, replay=not a.live)
-                if a.force or i < a.force_first:
+                if force:
                     pinned(root / arm / (uid + ".forced.json"), result, replay=not a.live)
+                if a.force_retain and arm == "retain":
+                    last = result["trace"][-1]["selected"]
+                    candidate = draft(j, q, last, keyed=True) if last else {}
+                    answer = "".join(c["text"] for c in candidate["claims"]) if candidate.get("accepted") else ""
+                    pinned(
+                        root / arm / (uid + ".three.json"),
+                        dict(trace=result["trace"], candidate=candidate, answer=answer),
+                        replay=not a.live,
+                    )
+                if not ref:
+                    continue
                 grade = judge(j, q, ref[uid], result["answer"]) if result["answer"] else {"grade": "abstain"}
                 pinned(root / arm / (uid + ".grade.json"), grade, replay=not a.live)
             print(i, uid, round(j.cost(), 5), flush=True)

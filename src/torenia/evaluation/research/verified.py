@@ -1,4 +1,4 @@
-"""Version 2 of the bounded search protocol. Never consult evaluation labels while searching."""
+"""Versioned bounded search protocol. Never consult evaluation labels while searching."""
 
 from __future__ import annotations
 
@@ -39,12 +39,32 @@ def calibrate(z: float, t: float, negative: float) -> float:
     return 1 / (1 + math.exp(-max(-700, min(700, z / (t if z >= 0 else negative)))))
 
 
+def rescale(row: list[float], temperature: float) -> list[float]:
+    """Rescale one categorical prediction, preserving the unmodified v2 path."""
+    if not math.isfinite(temperature) or temperature <= 0:
+        raise ValueError("invalid task temperature")
+    if temperature == 1:
+        return row
+    peak = max(row)
+    weights = [(x / peak) ** (1 / temperature) for x in row]
+    total = sum(weights)
+    return [x / total for x in weights]
+
+
 def decide(
-    selector: Torenia, q: str, pool: list[Json], parts: list[str], delta: float, t: float, negative: float
+    selector: Torenia,
+    q: str,
+    pool: list[Json],
+    parts: list[str],
+    delta: float,
+    t: float,
+    negative: float,
+    usefulness: float = 1,
+    subquery: float = 1,
 ) -> Json:
-    ps = [selector.predict(q, [d], True) for d in pool]
+    ps = [rescale(selector.predict(q, [d], True), usefulness) for d in pool]
     values = [sum(i * p for i, p in enumerate(row)) for row in ps]
-    matrix = [[selector.predict(part, [d], False, subquery=True)[1] for d in pool] for part in parts]
+    matrix = [[rescale(selector.predict(part, [d], False, subquery=True), subquery)[1] for d in pool] for part in parts]
     keep = reserve(values, matrix)
     missing = [part for part, row in zip(parts, matrix, strict=True) if max(row) < 0.5]
     selected = [pool[i] for i in keep]
@@ -89,7 +109,27 @@ def required_host(question: str) -> str | None:
     return None
 
 
-def draft(j: Journal, q: str, docs: list[Json]) -> Json:
+def verify_fields(j: Journal, q: str, docs: list[Json], claims: list[Json]) -> Json:
+    fields = {f"claim{i}": c for i, c in enumerate(claims, 1)}
+    labels = ["支持", "反証", "不足"]
+    result = call(
+        j,
+        "check_fields",
+        dict(**state(q, docs), claims=fields),
+        prompt="主張ごとに指定番号の資料本文の支持を判定（支持/反証/不足）。質問の全項目、対象、時点、精度、指定出典が満たされ、矛盾がない場合だけcomplete=true。",
+        schema={"complete": {"type": "boolean"}, **{k: {"type": "string", "enum": labels} for k in fields}},
+    )
+    valid = (
+        set(result) == {"complete", *fields}
+        and type(result["complete"]) is bool
+        and all(result[k] in labels for k in fields)
+    )
+    if not valid:
+        return dict(claims=claims, verdict=result, accepted=False, rejection="invalid verdict")
+    return dict(claims=claims, verdict=result, accepted=result["complete"] and all(result[k] == "支持" for k in fields))
+
+
+def draft(j: Journal, q: str, docs: list[Json], *, keyed: bool = False) -> Json:
     host = required_host(q)
     if host and not any(d["source"] == host for d in docs):
         return {"rejection": "host"}
@@ -118,6 +158,8 @@ def draft(j: Journal, q: str, docs: list[Json]) -> Json:
             return {}
     if not claims:
         return {}
+    if keyed:
+        return verify_fields(j, q, docs, claims)
     verdict = call(
         j,
         "verify",
@@ -144,11 +186,14 @@ def run_verified(
     delta: float = 0.7,
     t: float = 1,
     negative: float = 1,
+    keyed: bool = False,
+    usefulness: float = 1,
+    subquery: float = 1,
 ) -> Json:
-    if policy not in ("rank", "retain", "redirect"):
+    if policy not in ("rank", "retain", "redirect", "reader", "repair", "guard"):
         raise ValueError("invalid policy")
     j = selector.journal
-    parts = split(j, q) if policy != "rank" else []
+    parts = split(j, q) if policy not in ("rank", "reader") else []
     pool: list[Json] = []
     trace: list[Json] = []
     selected: list[Json] = []
@@ -159,7 +204,20 @@ def run_verified(
             req = dict(**state(q, selected), past_queries=[s["query"] for s in trace])
             if policy == "redirect" and trace[-1].get("missing"):
                 req["missing_requirements"] = trace[-1]["missing"]
+            if policy in ("repair", "guard"):
+                prior = trace[-1]
+                req.update(
+                    missing_requirements=prior.get("missing", []),
+                    required_host=required_host(q),
+                    instruction="再確認では対象と事実の関係、必須の日付精度、指定サイトを保ち、未確認の条件を優先する。",
+                )
+                if prior["candidate"].get("claims"):
+                    req["unverified_claims"] = prior["candidate"]["claims"]
+                    req["check"] = prior["candidate"].get("constraint", prior["candidate"]["verdict"])
             query = call(j, "plan", req)["query"].strip()
+            host = required_host(q)
+            if policy in ("repair", "guard") and host and f"site:{host}" not in query:
+                query = f"site:{host} {query}"
             if not 0 < len(query) <= 500:
                 raise ValueError("invalid follow-up")
         web = call(j, "search", {"query": query}, attributed=True)
@@ -167,9 +225,28 @@ def run_verified(
             d["id"] = key([d["urls"], d["text"]])
             if not any(d["id"] == other["id"] for other in pool):
                 pool.append(d)
-        step: Json = decide(selector, q, pool, parts, delta, t, negative) if pool else dict(keep=[], stop=False)
+        step: Json = dict(keep=[], stop=False)
+        if pool and policy == "reader":
+            step = call(j, "reader", state(q, pool))
+            check_ids(step["keep"], len(pool))
+            if len(step["keep"]) > 3:
+                step = dict(step, requested=step["keep"], keep=step["keep"][:3])
+            if type(step["stop"]) is not bool or (not step["keep"] and step["stop"]):
+                raise ValueError("invalid reader selection")
+        elif pool:
+            step = decide(selector, q, pool, parts, delta, t, negative, usefulness, subquery)
         selected = [pool[i - 1] for i in step["keep"]]
-        candidate = draft(j, q, selected) if step["stop"] else {}
+        candidate = draft(j, q, selected, keyed=keyed) if step["stop"] else {}
+        if policy == "guard" and candidate.get("accepted"):
+            constraint = call(
+                j,
+                "constraint",
+                dict(**state(q, selected), claims=candidate["claims"]),
+                prompt="逐一照合し、指定された資料番号の記述に即して、対象・属性の対応、因果や順序、単位・日付の精度、比較の各値、指定出典を点検。類似対象や別イベント、年度と暦年の混同、必要情報の欠落、矛盾、推測は不可。全項目が確認できればgapは空文字。そうでなければ未確認の要件だけを短く記す。答えは推測しない。",
+                schema={"gap": {"type": "string"}},
+            )
+            candidate["constraint"] = constraint
+            candidate["accepted"] = constraint == {"gap": ""}
         accepted = candidate.get("accepted", False)
         action = "answer" if accepted else ("abstain" if n == 2 else "continue")
         trace.append(

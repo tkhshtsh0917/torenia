@@ -121,13 +121,21 @@ def main() -> None:
     index = {r["id"]: r for r in refs}
     root = args.directory
     protocol = json.loads((root / "protocol.json").read_text())
-    if protocol["version"] != 2 or protocol["questions"] != key(items) or protocol["refs"] != key(refs):
+    if (
+        protocol["version"] not in (2, 3)
+        or protocol["questions"] != key(items)
+        or protocol["refs"] not in (key([]), key(refs))
+        or len(index) != len(refs)
+        or set(index) != {r["id"] for r in items}
+    ):
         raise ValueError("study inputs changed")
     mapping = {}
     args.output.mkdir(parents=True, exist_ok=True, mode=0o700)
     for item in items:
         uid = item["id"]
-        for arm in ("rank", "retain", "redirect"):
+        for arm in protocol["policies"]:
+            if arm not in ("rank", "retain", "redirect", "scaled", "repair", "guard", "reader"):
+                raise ValueError("unknown policy")
             result = json.loads((root / arm / (uid + ".json")).read_text())
             if result["id"] != uid:
                 raise ValueError("wrong question ID")

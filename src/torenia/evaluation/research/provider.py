@@ -138,6 +138,13 @@ def call(
     return parse(result, role, schema is not None, attributed)
 
 
+def unique_fields(pairs: list[tuple[str, object]]) -> Json:
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("duplicate response key")
+    return result
+
+
 def parse(result: Json, role: str, structured: bool, attributed: bool) -> Json:
     if result["status"] != "completed":
         raise ValueError(f"incomplete {role} response")
@@ -152,7 +159,7 @@ def parse(result: Json, role: str, structured: bool, attributed: bool) -> Json:
         raise ValueError(f"missing {role} result")
     c = content[0]
     if structured or role in SCHEMAS or role == "split":
-        obj = json.loads(c["text"])
+        obj = json.loads(c["text"], object_pairs_hook=unique_fields)
         if not isinstance(obj, dict):
             raise ValueError("invalid structured result")
         return obj

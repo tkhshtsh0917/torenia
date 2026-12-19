@@ -97,3 +97,94 @@ def test_invalid_passage(monkeypatch: pytest.MonkeyPatch) -> None:
     assert not citations.screen(Mock(), ballot)["accepted"]
     monkeypatch.setattr(citations, "call", Mock(return_value=dict(complete=True, claim1=dict(label="支持", ids=[1]))))
     assert citations.screen(Mock(), ballot)["reviews"][0]["anchors"][0][0]["start"] == 20
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        {"complete": True, "claim2": "支持"},
+        {"complete": True, "claim1": "支持", "claim2": "支持"},
+        {"complete": True, "claim1": "yes"},
+        {"complete": 1, "claim1": "支持"},
+    ],
+)
+def test_keyed_verdict(monkeypatch: pytest.MonkeyPatch, invalid: Json) -> None:
+    claims = [dict(text="fact", citations=[1, 2])]
+    checker = Mock(side_effect=[invalid, {"complete": True, "claim1": "不足"}, {"complete": True, "claim1": "支持"}])
+    monkeypatch.setattr(verified, "call", checker)
+    assert verified.verify_fields(Mock(), "q", [], claims)["rejection"] == "invalid verdict"
+    assert not verified.verify_fields(Mock(), "q", [], claims)["accepted"]
+    assert verified.verify_fields(Mock(), "q", [], claims)["accepted"]
+    assert checker.call_args.args[2]["claims"] == {"claim1": claims[0]}
+
+
+def test_task_scaling() -> None:
+    ps = [0.0, 0.1, 0.9, 0.0]
+    assert verified.rescale(ps, 1) == ps
+    assert verified.rescale(ps, 2) == pytest.approx([0, 0.25, 0.75, 0])
+    for t in (0, float("nan"), float("inf")):
+        with pytest.raises(ValueError):
+            verified.rescale(ps, t)
+
+
+@pytest.mark.parametrize("policy", ["reader", "guard"])
+def test_keyed_paths(policy: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    model = Torenia(Mock(trace=[]), "", "x", -2)
+    predict = Mock(side_effect=lambda q, docs, rank, **kw: [0, 0, 0, 1] if rank else [0, 1])
+    monkeypatch.setattr(model, "predict", predict)
+
+    def fake(journal: Journal, role: str, payload: Json, **kwargs: object) -> Json:
+        if role == "search":
+            return dict(documents=[dict(source="a", title="b", text=str(i), urls=[f"https://a/{i}"]) for i in range(3)])
+        if role == "plan":
+            if policy == "guard":
+                assert payload["check"] == {"gap": "month"}
+            return dict(query="more")
+        if role == "decompose":
+            return dict(requirements=[], dependent=True)
+        if role == "reader":
+            return dict(keep=[3, 1], stop=True)
+        if role == "claims":
+            return dict(claims=[dict(text="answer", citations=[1])])
+        if role == "check_fields":
+            return dict(complete=True, claim1="支持")
+        assert role == "constraint"
+        return dict(gap="month")
+
+    monkeypatch.setattr(verified, "call", fake)
+    result = verified.run_verified(model, "q", policy=policy, keyed=True)
+    if policy == "reader":
+        predict.assert_not_called()
+        assert result["claims"][0]["sources"][0]["text"] == "2"
+    else:
+        assert result["decision"] == "abstain" and result["rounds"] == 3
+
+
+def test_duplicate_verdict_keys() -> None:
+    with pytest.raises(ValueError, match="duplicate response key"):
+        provider.unique_fields([("claim1", "不足"), ("claim1", "支持")])
+
+
+def test_reader_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+    model = Torenia(Mock(trace=[]), "", "x", 0)
+
+    def fake(journal: Journal, role: str, payload: Json, **kwargs: object) -> Json:
+        if role == "search":
+            return dict(
+                documents=[
+                    dict(source="a", title="b", text=payload["query"] + str(i), urls=["https://a"]) for i in range(3)
+                ]
+            )
+        if role == "plan":
+            return dict(query="more")
+        if role == "reader":
+            return dict(keep=[1], stop=False) if len(payload["evidence"]) == 3 else dict(keep=[6, 2, 3, 1], stop=True)
+        if role == "claims":
+            return dict(claims=[dict(text="fact", citations=[1])])
+        assert role == "check_fields"
+        return dict(complete=True, claim1="支持")
+
+    monkeypatch.setattr(verified, "call", fake)
+    step = verified.run_verified(model, "q", policy="reader", keyed=True)["trace"][-1]
+    assert step["requested"] == [6, 2, 3, 1]
+    assert step["keep"] == [6, 2, 3]
