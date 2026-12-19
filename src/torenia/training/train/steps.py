@@ -49,10 +49,12 @@ def accumulate(session: Session, chunk: list[list[Example]], loss_of: Any, order
         shown = shown_rows(session, rows, order)
         batch = collate(shown, session.pad, session.device)
         logits = logits_of(session.model, batch["input_ids"], batch["attention_mask"])
-        if recipe.pool_weight == 1:
+        if recipe.pool_weight == 1 and all(r.get("loss_weight", 1) == 1 for r in shown):
             loss, masked = loss_of(logits, batch["target"], batch["options"])
         else:
-            weights = batch["target"].new_tensor([recipe.pool_weight if r["pooled"] else 1.0 for r in shown])
+            weights = batch["target"].new_tensor(
+                [r.get("loss_weight", 1.0) * (recipe.pool_weight if r.get("pooled") else 1.0) for r in shown]
+            )
             loss, masked = loss_of(logits, batch["target"], batch["options"], weights)
         if recipe.pair_weight:
             extra = pair_term(masked, shown, recipe.pair_margin)

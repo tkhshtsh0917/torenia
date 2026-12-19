@@ -106,6 +106,8 @@ def plan(examples: list[Example], recipe: Recipe, max_steps: int | None) -> tupl
     """The batches of every epoch in order, and the number of optimizer steps."""
     if (recipe.group_batches or recipe.pair_weight) and any(r["input"]["type"] != "noul" for r in examples):
         raise ValueError("group batching and pair loss require noul records")
+    if recipe.pair_weight and any(r.get("loss_weight", 1) != 1 for r in examples):
+        raise ValueError("pair loss cannot be combined with per-record loss_weight")
     batches: list[list[Example]] = []
     for epoch in range(recipe.epochs):
         seed = recipe.seed + epoch
@@ -114,7 +116,15 @@ def plan(examples: list[Example], recipe: Recipe, max_steps: int | None) -> tupl
         )
 
     total = math.ceil(len(batches) / recipe.gradient_accumulation)
-    return batches, total if max_steps is None else min(total, max_steps)
+    if max_steps is not None:
+        total = min(total, max_steps)
+    if not any(
+        r.get("loss_weight", 1) and (recipe.pool_weight or not r.get("pooled"))
+        for batch in batches[: total * recipe.gradient_accumulation]
+        for r in batch
+    ):
+        raise ValueError("training requires at least one positive loss weight")
+    return batches, total
 
 
 def scoring_sets(

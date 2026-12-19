@@ -49,6 +49,12 @@ contains the key `pool`. Other rows keep weight 1. Each term is averaged over th
 when only one row remains in a batch. The default weight is 1 for all rows. Validation always reports
 unweighted cross entropy. The optional pair term is independent of these row weights.
 
+For controlled ablations, set a finite, nonnegative `metadata.loss_weight` on individual training records.
+It defaults to 1 and multiplies the pool weight. Zero suppresses both loss terms while keeping the record
+in the batch, the denominator, and the step schedule. An entire zero-weight step still advances AdamW.
+At least one scheduled record must have positive weight. Disable pair loss when using nonunit record
+weights. Validation and predictions ignore these multipliers.
+
 ## What a run writes
 
 - `config.json`, `data-receipt.json`, `implementation-receipt.json`: the recipe, the hashes of the data, and

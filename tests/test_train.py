@@ -295,9 +295,52 @@ def test_weighted_training_freezes_head_and_preserves_order(tmp_path: Path) -> N
     assert model.backbone.peft_config["default"].lora_dropout == 0.05
     head = torch.load(tmp_path / "weighted/checkpoint/head.pt", weights_only=True)
     assert torch.equal(head["weight"], model.head.weight)
+    for row in rows:
+        row["metadata"]["loss_weight"] = 2
+    original = list(map(json.loads, paths[0].read_text().splitlines()))
+    for row in original:
+        row["metadata"]["loss_weight"] = 2
+    paths[0].write_text("".join(json.dumps(r) + "\n" for r in original))
+    train.train(recipe, *paths, tmp_path / "combined", device="cpu", max_steps=1)
+    assert read("combined", "train-log.jsonl")["loss"] == pytest.approx(before["loss"])
+    assert read("combined", "batch-ids.json") == read("plain", "batch-ids.json")
     del rows[0]["metadata"]
     examples, _ = train.tokenize(rows[:2], tokenizer, contract, 2048)
     assert [e["pooled"] for e in examples] == [False, True]
+    assert [e["loss_weight"] for e in examples] == [1, 2]
+    for invalid in (True, "0", -1, float("nan"), float("inf"), None):
+        rows[1]["metadata"]["loss_weight"] = invalid
+        with pytest.raises(ValueError, match="loss_weight"):
+            train.tokenize(rows[:2], tokenizer, contract, 2048)
+
+
+def test_masked_records_keep_the_schedule() -> None:
+    recipe = train.Recipe(batch_size=2, gradient_accumulation=1)
+    data = [dict(example(i, "g", True), input={"type": "noul"}) for i in range(8)]
+    batches, steps = train.plan(data, recipe, None)
+    for row in batches[0]:
+        row["loss_weight"] = 0
+    assert train.plan(data, recipe, None) == (batches, steps)
+    with pytest.raises(ValueError, match="positive"):
+        train.plan(data, recipe, 1)
+    with pytest.raises(ValueError, match="pair loss"):
+        train.plan(data, replace(recipe, pair_weight=1), None)
+
+
+def test_mask_cuts_gradients_and_preserves_denominator() -> None:
+    torch = pytest.importorskip("torch")
+    from torenia.training.losses import make_loss
+
+    logits = torch.zeros((2, 2), requires_grad=True)
+    target = torch.eye(2)
+    options = target.bool() | True
+    loss = make_loss(0.5)
+    full, _ = loss(logits, target, options)
+    masked, _ = loss(logits, target, options, torch.tensor([0, 1]))
+    a = torch.autograd.grad(full, logits)[0]
+    b = torch.autograd.grad(masked, logits)[0]
+    assert torch.equal(b[0], torch.zeros_like(b[0]))
+    assert torch.equal(b[1], a[1]) and b[1].abs().sum() > 0
 
 
 def test_mixed_decisions(tmp_path: Path) -> None:

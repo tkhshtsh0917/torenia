@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from torenia.decision import PROMPT_VERSION, render
@@ -70,6 +71,10 @@ def tokenize(rows: list[Record], tokenizer: Any, contract: Json, limit: int) -> 
 
     for row in rows:
         checked(row)
+        meta = row["metadata"] if isinstance(row.get("metadata"), dict) else {}
+        weight = meta.get("loss_weight", 1.0)
+        if isinstance(weight, bool) or not isinstance(weight, (int, float)) or not 0 <= weight < math.inf:
+            raise ValueError(f"{row['id']}: expected a finite nonnegative loss_weight")
         ids = tokenizer.encode(render(row["input"], contract), add_special_tokens=False)
         if len(ids) > limit:
             excluded.append(row["id"])
@@ -80,7 +85,8 @@ def tokenize(rows: list[Record], tokenizer: Any, contract: Json, limit: int) -> 
                 id=row["id"],
                 group=row.get("group_id", row["id"]),
                 subset=row.get("subset", ""),
-                pooled=isinstance(row.get("metadata"), dict) and "pool" in row["metadata"],
+                pooled="pool" in meta,
+                loss_weight=weight,
                 input=row["input"],
                 input_ids=ids,
                 probabilities=row["target"]["probabilities"],
