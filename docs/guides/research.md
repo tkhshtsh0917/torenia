@@ -219,3 +219,53 @@ diagnostic. A deployment comparison also needs independent live trajectories.
 The helpers that call a provider inherit the journal's live flag and budget.
 Use the same content-addressed ledger across the comparisons. Keep grading
 references out of these inputs.
+
+## Compare adjudicated pairs
+
+Use one row per independent question, including questions where the system
+abstained. Freeze the ordered question file before collecting answers. Have
+reviewers judge the answer and the cited passages separately, without seeing
+the model, confidence or stopping decision. Resolve disagreements before
+creating the comparison file. The command below reads only local files.
+
+```sh
+python -m torenia.evaluation.paired --questions questions.jsonl --judgments resolved.jsonl
+```
+
+Each line of `resolved.jsonl` follows the question order and contains:
+
+- `id`, `question_hash` (the research journal's `key(item)` over the entire
+  question record), and `cluster` (the independently sampled topic or fact).
+  If two questions depend on the same fact, use an analysis that accounts for
+  clustering. This command rejects repeated clusters.
+- `baseline` and `candidate`, each with the following fields. Set `initial` to
+  `key(trace[0]["documents"])`. It must match across the two runs.
+
+```json
+{
+  "initial": "<digest of first search results>",
+  "answered": true, "correct": true, "supported": false,
+  "rounds": 2, "delegated": 1, "usd": 0.032, "seconds": 14.5
+}
+```
+
+`correct` requires a complete answer. Set `supported` only if the cited
+originals support every required claim, meet source constraints and leave no
+unresolved contradiction. An abstention has all three flags false. A missing
+review or interrupted run must be resolved before analysis. Count only natural
+rounds (1–3), with at most one stopping delegation per round. Use the same
+accounting for both arms, including calls shared through the cache. The 95th
+percentile of seconds uses the nearest rank.
+
+The primary outcome `complete` requires both correctness and support.
+`wrong` counts answered questions that are incorrect or partial.
+`early_wrong` restricts those errors to the first two rounds. All differences
+are candidate minus baseline over **all** questions. For errors, a positive
+difference means more errors, and `wins` counts errors unique to the candidate.
+The two-sided exact McNemar test conditions on the number of discordant pairs.
+The conservative 95% interval combines Clopper–Pearson bounds on the two
+discordant probabilities, with four tails of 1.25% each. Each separate
+one-sided 95% bound uses two tails of 2.5%. These calculations assume
+independent, identically sampled pairs and do not model changing web pages or
+model randomness. Preselect the primary comparison, practical effect and
+safety limits. An inconclusive difference does not establish equivalence.
