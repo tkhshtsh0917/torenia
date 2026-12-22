@@ -368,6 +368,7 @@ def test_focus_and_replay(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
             return [1, 0, 0, 0] if text == "B" else [0, 0, 0, 1]
         return 0.99
 
+    monkeypatch.setenv("OPENAI_API_KEY", "dummy")
     monkeypatch.setattr(provider, "responses", stub)
     monkeypatch.setattr(loop, "ask", predict)
     db = tmp_path / "calls.sqlite3"
