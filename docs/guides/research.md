@@ -269,3 +269,101 @@ one-sided 95% bound uses two tails of 2.5%. These calculations assume
 independent, identically sampled pairs and do not model changing web pages or
 model randomness. Preselect the primary comparison, practical effect and
 safety limits. An inconclusive difference does not establish equivalence.
+
+## Isolated evidence review and bounded policy experiments
+
+The opt-in Python modules under `torenia.evaluation.refine` keep the previous
+research CLI and its replay protocol unchanged. Freeze the code revision,
+data hashes, reviewer identities, seed, model, gate settings and round budget
+for each experiment. Replaying an earlier policy only covers identical calls.
+A cache miss leaves the outcome unknown.
+
+### Review the evidence before examining predictions
+
+`review.packets(question, docs, seed=..., parts=..., claim=..., sentence=...)`
+creates separate requests for a set, each individual card, each part against
+one card, and optionally a claim against a single verbatim sentence. Each card
+needs a title, source and text. All numbering is local to the request.
+Shuffle requests within task across questions. Keep the packet's positions
+and token in a private join table. Send each reviewer only `packet.prompt()`.
+Keep the answer key and traces outside the reviewer process.
+
+A reviewer returns a value, a brief reason and verbatim evidence, for example
+
+```json
+{"value": 2, "reason": "Only the opening date is given.",
+ "quotes": [{"number": 1, "text": "opened in 1990"}]}
+```
+
+- Usefulness uses 0 for a different subject, 1 for the right subject without
+  an answer, 2 for partial evidence, and 3 for a complete answer.
+- A part or the entire set takes a boolean. Require the right entities,
+  conditions, dates, precision and any requested source. An unresolved
+  contradiction prevents a sufficient verdict.
+- Verification takes `support`, `refute` or `unknown`. Only the supplied
+  sentence counts as evidence.
+
+Pass two independent reviewers and an adjudicator as separate callbacks to
+`review.resolve(packet, [first, second, adjudicator])`. A disagreement
+triggers a third complete vote. The code checks evidence locations and
+keeps every vote. It cannot establish reviewer independence or semantic
+entailment. After restoring card order, use
+`review.conflicts(sufficient, grades, parts)` to flag inconsistent judgments.
+Here `parts` is a boolean matrix with one row per document and one column per
+validated requirement. Review conflicts separately and keep a record of any
+adjudication. Never automatically flip the labels.
+
+### Test a calibrated stop decision
+
+```python
+from torenia.evaluation.refine.calibration import fit_gate
+from torenia.evaluation.refine.policy import Gate, run
+
+# Illustrative settings only. Each row contains the two raw probabilities
+# for one development question and its independently assigned label.
+gate = Gate(temperature=1.0, threshold=0.5, explicit=True)
+gate = fit_gate(gate, [([0.1, 0.3], False), ([0.4, 0.5], True), ([0.5, 0.6], False), ([0.8, 0.9], True)])
+```
+
+With two or more selected cards, the default bidirectional setting scores
+them in acquisition order and reverse order. It renumbers cards on each
+pass, applies the temperature, then averages probabilities. The optional
+fit learns a nonnegative log-odds slope and an intercept. All observations
+from a question must stay together. Fit separately for each model, prompt
+and serving format. Report NLL, high-confidence errors and coverage on
+untouched questions. A two-pass decision costs up to two sufficiency calls.
+
+Use `run(selector, question, gate, third="always")` with a research `Torenia`
+selector and its journal. The gate's threshold is a probability and replaces
+the selector's raw stop threshold for this experiment. A low score continues
+retrieval. A tentative stop with disagreement, a missing requirement or a
+score below `review_below` needs a second opinion. An unavailable opinion
+cannot authorize a stop. Explicit source restrictions apply to every query
+and to every retained card, including all its URLs.
+
+Choose `"always"` to allow a third search, `"never"` to cap the run at two,
+or `"missing"` to allow a third search only for a missing requirement.
+Identical follow-up queries stop the run. The default answer checks use
+the selected search cards. To require original-page support as well, provide
+a `check_originals(question, claims)` callback. For example, with a separate
+review journal and a private directory of snapshots:
+
+```python
+from torenia.evaluation.citations import screen
+from torenia.evaluation.refine.citations import ballot
+
+
+def check_originals(question, claims):
+    evidence = ballot(question, claims, pages)
+    return screen(review_journal, evidence, scoped=True)
+```
+
+The extractor only reads local files named by the SHA-256 of each cited
+URL plus `.json`. Each snapshot must contain `url`, the final HTTPS URL
+in `final`, the fetch digest in `sha256` and normalized `text`. Keep
+retrieval time in `when`. For failed retrievals store an `error` instead.
+A lexical hit selects a candidate window for review. Only a separate review
+can establish support. A live journal incurs charges and sends data to the
+provider, including excerpts when using the screening callback. Use public,
+reviewed data and budget for each journal. Keep independent evaluation
+votes separate from any check used while searching.
