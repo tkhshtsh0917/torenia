@@ -4,17 +4,26 @@ Each script says in its first lines what it shows and how to run it. The [exampl
 
 | Script | What it shows | Needs |
 | --- | --- | --- |
-| [`rank_passages.py`](rank_passages.py) | rank Japanese passages for review, keeping every ID and original rank | [v0.2.0 relevance model](../docs/guides/relevance.md), served or exported |
+| [`review_evidence.py`](review_evidence.py) | rank passages and queue claims for checking with the same model | [v0.3.0 review guide](../docs/guides/review.md) |
+| [`rank_passages.py`](rank_passages.py) | rank Japanese passages for review, keeping every ID and original rank | [v0.3.0 relevance model](../docs/guides/relevance.md), served or exported |
 | [`ask_llama_server.py`](ask_llama_server.py) | one stop-or-search question to a running llama-server, and the decision at a threshold | a llama-server with the GGUF |
 | [`search_loop.py`](search_loop.py) | the decision inside a search loop: search, add the result, ask, stop or go on | a llama-server, or an export and the `model` group |
 | [`decide_with_transformers.py`](decide_with_transformers.py) | the same decision from a Transformers export, without llama.cpp, and the prompt the model reads | an export and the `model` group |
 
+Use the v0.3.0 service for both review tasks.
+
 ```bash
+uv run --locked python examples/review_evidence.py --server http://127.0.0.1:8100
 uv run --locked python examples/rank_passages.py --server http://127.0.0.1:8100
+```
+
+For stopping, use the [pinned v0.1.0 model](../docs/guides/serve.md) on a separate server.
+
+```bash
 uv run python examples/ask_llama_server.py --threshold T
 uv run python examples/search_loop.py --threshold T
 uv run python examples/decide_with_transformers.py --export RUN/export --device cpu --show-prompt
 ```
 
-`T` is the stop threshold of the [model card](https://huggingface.co/tkhshtsh0917/torenia-4B), or one you chose on your own search with `torenia calibrate`.
+`T` is the stop threshold of the [model card](https://huggingface.co/tkhshtsh0917/torenia-4B/tree/19092b78bdeb9eefab055e9299c4afcca84ee799), or one you chose on your own search with `torenia calibrate`.
 The scripts import `torenia`; run them from a checkout where it is installed (`uv sync`).

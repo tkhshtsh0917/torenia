@@ -1,7 +1,7 @@
 # Rank Japanese passages for review
 
-Use [torenia-4B-relevance-GGUF](https://huggingface.co/tkhshtsh0917/torenia-4B-relevance-GGUF)
-or the [Transformers export](https://huggingface.co/tkhshtsh0917/torenia-4B-relevance) for v0.2.0.
+Use [torenia-4B-GGUF](https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF/tree/v0.3.0)
+or the [Transformers export](https://huggingface.co/tkhshtsh0917/torenia-4B/tree/v0.3.0) for v0.3.0.
 The published v0.1.0 stop model and its download commands stay available in the [serving guide](serve.md).
 
 Use this model after a search. Given one question and one passage, the relevance prompt asks whether the passage
@@ -10,12 +10,13 @@ Keep each ID so a reviewer can inspect the original evidence.
 
 ## Try two passages
 
-Start a separate server for the relevance file. The reference run used llama.cpp build 13368,
+Use the same service for ranking and [claim review](review.md). Stop if the checksum fails. The reference run used llama.cpp build 13368,
 one slot and a 2,048-token context. The example uses port 8100 to leave the stop service on port 8099.
 
 ```bash
-hf download tkhshtsh0917/torenia-4B-relevance-GGUF torenia-4b-Q8_0.gguf SHA256SUMS --local-dir ./relevance-gguf
-llama-server -m ./relevance-gguf/torenia-4b-Q8_0.gguf -c 2048 --parallel 1 \
+hf download tkhshtsh0917/torenia-4B-GGUF torenia-4b-Q8_0.gguf SHA256SUMS --revision v0.3.0 --local-dir ./torenia-030 &&
+echo '9589aec994789995d52fc260c75d904c5152ee909cc574b60abc91a5693e70b5  ./torenia-030/torenia-4b-Q8_0.gguf' | shasum -a 256 -c - &&
+llama-server -m ./torenia-030/torenia-4b-Q8_0.gguf -c 2048 --parallel 1 \
   --flash-attn on --no-context-shift --host 127.0.0.1 --port 8100
 ```
 
@@ -46,11 +47,11 @@ Provide unique nonempty string IDs and text. The title and source are strings an
 With a local Transformers export, pass the directory containing `decision_inference.json` and the weights.
 
 ```bash
-hf download tkhshtsh0917/torenia-4B-relevance --local-dir ./relevance-hf
-uv run --locked --group model python examples/rank_passages.py --export ./relevance-hf --device cpu --bf16
+hf download tkhshtsh0917/torenia-4B --revision v0.3.0 --local-dir ./torenia-hf-030
+uv run --locked --group model python examples/rank_passages.py --export ./torenia-hf-030 --device cpu --bf16
 ```
 
-For repeatable deployments, add `--revision COMMIT` to each download. The v0.2.0 files were checked at
+The weights and ranking prompt match v0.2.0. Existing users can keep the original files from
 [GGUF b2c3157](https://huggingface.co/tkhshtsh0917/torenia-4B-relevance-GGUF/tree/b2c31575978e752d4fa512b0e90acaddc4253418)
 and [Transformers 9e2552f](https://huggingface.co/tkhshtsh0917/torenia-4B-relevance/tree/9e2552fa60c4b8898dc910cc9a41f29adb64c183).
 Use the full commit of the matching repository. If a download stalls, try setting `HF_HUB_DISABLE_XET=1`.
@@ -59,7 +60,7 @@ The Transformers example uses the decision interface in this checkout.
 To check the Q8_0 file against the downloaded checksum list, run the following from the checkout.
 
 ```bash
-(cd relevance-gguf && grep '  torenia-4b-Q8_0.gguf$' SHA256SUMS | shasum -a 256 -c -)
+(cd torenia-030 && grep '  torenia-4b-Q8_0.gguf$' SHA256SUMS | shasum -a 256 -c -)
 ```
 
 On a CPU with BF16 support, `--bf16` keeps the weights at about 9 GiB. Omit this flag for the
@@ -95,7 +96,7 @@ evaluate the resulting passage boundaries and aggregation on your own retrieval 
 
 ## Evidence for this use
 
-The v0.2.0 Q8_0 model ranked 7,663 judged passages for 738 questions in the Japanese development split
+The unchanged v0.2.0 Q8_0 weights ranked 7,663 judged passages for 738 questions in the Japanese development split
 of [MIRACL](https://huggingface.co/datasets/miracl/miracl). The candidate pool for each question contained
 both positive and negative judgments. The evaluation excluded prior overlaps, potential repeats and an overlength
 case. It used the [published corpus](https://huggingface.co/datasets/miracl/miracl-corpus).

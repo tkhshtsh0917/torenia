@@ -7,7 +7,7 @@ validation.
 ## The default recipe
 
 The recipe is four runs of the default settings that differ only in the seed, averaged in weight space. The
-released model, [torenia-4B](https://huggingface.co/tkhshtsh0917/torenia-4B), uses these settings and this average
+released model, [torenia-4B](https://huggingface.co/tkhshtsh0917/torenia-4B/tree/19092b78bdeb9eefab055e9299c4afcca84ee799), uses these settings and this average
 on a larger training set, which its model card describes and this repository does not build:
 
 ```bash

@@ -1,6 +1,6 @@
 # Design
 
-This page describes v0.1.0. The [relevance guide](guides/relevance.md) covers the v0.2.0 relevance model.
+This page describes v0.1.0. The [relevance guide](guides/relevance.md) covers the v0.3.0 relevance model.
 
 torenia answers one question for a search agent: does the evidence collected so far already answer every
 requirement of the question, so that the agent can stop searching and answer? This page explains what is
@@ -62,5 +62,5 @@ the kind of question) predicts the label.
   are correct, and how many stops come before the evidence answers the question. These searches and their
   replay are not part of this repository.
 
-The [model card](https://huggingface.co/tkhshtsh0917/torenia-4B) gives the results of the released model on a held-out synthetic split
+The [model card](https://huggingface.co/tkhshtsh0917/torenia-4B/tree/19092b78bdeb9eefab055e9299c4afcca84ee799) gives the results of the released model on a held-out synthetic split
 and on the search loop, how the threshold was set, and the limits found.

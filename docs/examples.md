@@ -5,8 +5,12 @@ complete; each says in its first lines what it shows and how to run it.
 
 ## Rank retrieved passages
 
-With the v0.2.0 relevance model, [rank passages for review](guides/relevance.md) with
+With the v0.3.0 relevance model, [rank passages for review](guides/relevance.md) with
 `examples/rank_passages.py`. It scores each passage independently and keeps the original rank and ID.
+
+## Check claims against a single source
+
+[Review claims](guides/review.md) with `examples/review_evidence.py` on the same v0.3.0 instance.
 
 ## Ask a running server
 
@@ -48,9 +52,9 @@ uv run python examples/decide_with_transformers.py --export RUN/export --device 
 For the v0.1.0 stop model, download its weights and pass that folder as the export:
 
 ```bash
-hf download tkhshtsh0917/torenia-4B --local-dir torenia-4B
-uv run python examples/decide_with_transformers.py --export torenia-4B --device cuda
+hf download tkhshtsh0917/torenia-4B --revision 19092b78bdeb9eefab055e9299c4afcca84ee799 --local-dir ./stop-hf-010
+uv run python examples/decide_with_transformers.py --export ./stop-hf-010 --device cuda
 ```
 
-`T` is the stop threshold of the [model card](https://huggingface.co/tkhshtsh0917/torenia-4B), or one you chose on your own search with
+`T` is the stop threshold of the [model card](https://huggingface.co/tkhshtsh0917/torenia-4B/tree/19092b78bdeb9eefab055e9299c4afcca84ee799), or one you chose on your own search with
 [`torenia calibrate`](guides/calibrate.md).

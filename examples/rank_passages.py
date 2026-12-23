@@ -1,9 +1,10 @@
-"""Rank passages with the v0.2.0 relevance model. Supply either a local server or a model directory."""
+"""Rank passages with torenia 4B (v0.2.0 or v0.3.0). Supply either a local server or a model directory."""
 
 from __future__ import annotations
 
 import argparse
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -25,20 +26,16 @@ EXAMPLE = {
 }
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+def predictor(parser: argparse.ArgumentParser) -> tuple[argparse.Namespace, Callable[[Record], float | list[float]]]:
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--server", help="base URL of a relevance llama-server with context shifting disabled")
     source.add_argument("--export", type=Path, help="local relevance model directory")
     parser.add_argument("--device", default="cpu", help="device for --export")
     parser.add_argument("--bf16", action="store_true", help="keep the export weights in BF16 on supported devices")
-    parser.add_argument("--input", type=Path, help="JSON with question and passages (defaults to a fictional example)")
+    parser.add_argument("--input", type=Path, help="input JSON file (defaults to a fictional example)")
     args = parser.parse_args()
     if args.bf16 and not args.export:
         parser.error("--bf16 requires --export")
-    data: dict[str, Any] = json.loads(args.input.read_text(encoding="utf-8")) if args.input else EXAMPLE
-    if not isinstance(data, dict) or not {"question", "passages"} <= data.keys():
-        parser.error("input needs question and passages")
 
     def server_predict(record: Record) -> float | list[float]:
         return ask(args.server.rstrip("/"), record, max_tokens=MAX_INPUT_TOKENS)
@@ -54,6 +51,15 @@ def main() -> None:
         predict = export_predictor(args.export, args.device, dtype=dtype)
     else:
         predict = server_predict
+    return args, predict
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    args, predict = predictor(parser)
+    data: dict[str, Any] = json.loads(args.input.read_text(encoding="utf-8")) if args.input else EXAMPLE
+    if not isinstance(data, dict) or not {"question", "passages"} <= data.keys():
+        parser.error("input needs question and passages")
     result = rank(data["question"], data["passages"], predict)
     print(json.dumps(result, ensure_ascii=False, indent=2))
 

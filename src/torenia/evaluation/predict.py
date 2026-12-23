@@ -64,7 +64,14 @@ def ask(server: str, record: Record, *, max_tokens: int | None = None) -> float 
         if max_tokens is not None and type(value) not in (int, float):
             raise ValueError("expected a numeric noul score")
         return float(value)
-    return [float(answer["probabilities"][label]) for label in labels]
+    probabilities = answer["probabilities"]
+    if max_tokens is not None and (
+        not isinstance(probabilities, dict)
+        or set(probabilities) != set(labels)
+        or any(type(p) not in (int, float) for p in probabilities.values())
+    ):
+        raise ValueError("unexpected choice or score response")
+    return [float(probabilities[label]) for label in labels]
 
 
 def export_predictor(export: Path, device: str, *, dtype: Any = None) -> Callable[[Record], float | list[float]]:

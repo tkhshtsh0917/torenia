@@ -2,7 +2,7 @@
 
 [project]
 site_name = "torenia"
-site_description = "Japanese retrieval decisions for passage ranking and evidence sufficiency"
+site_description = "Japanese retrieval decisions for passage ranking, claim review and evidence sufficiency"
 site_url = "https://tkhshtsh0917.github.io/torenia/"
 repo_url = "https://github.com/tkhshtsh0917/torenia"
 repo_name = "tkhshtsh0917/torenia"
@@ -15,6 +15,7 @@ nav = [
   { "Design" = "design.md" },
   { "Use the model" = [
     { "Rank Japanese passages" = "guides/relevance.md" },
+    { "Prioritize claims for review" = "guides/review.md" },
     { "Serve it with llama.cpp" = "guides/serve.md" },
     { "Calibrate on your own search" = "guides/calibrate.md" },
     { "Compare live search decisions" = "guides/research.md" },

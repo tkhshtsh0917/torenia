@@ -8,15 +8,16 @@ hide:
 
 # torenia
 
-Japanese retrieval decisions for ranking passages and checking whether a search has enough evidence.
+Rank Japanese passages and prioritize claims for source review with one 4B model.
 
-[Rank passages · v0.2.0](guides/relevance.md){ .md-button .md-button--primary }
+[Rank passages · v0.3.0](guides/relevance.md){ .md-button .md-button--primary }
+[Review claims · preview](guides/review.md){ .md-button }
 [Serve the stop model · v0.1.0](guides/serve.md){ .md-button }
 [Calibrate on your search](guides/calibrate.md){ .md-button }
 
 </div>
 
-With v0.2.0, [rank retrieved passages](guides/relevance.md) for a Japanese question. The model looks for a
+With v0.3.0, [rank retrieved passages](guides/relevance.md) for a Japanese question. The model looks for a
 partial answer in each passage. Review the highest ranks first and audit low ranks for missed evidence.
 
 With v0.1.0, the stop model returns the probability that the evidence already
@@ -32,7 +33,7 @@ is checked.
 
     ---
 
-    Use the v0.2.0 relevance model with one Japanese question and a set of retrieved passages.
+    Use the v0.3.0 relevance model with one Japanese question and a set of retrieved passages.
 
     [:octicons-arrow-right-24: Rank passages](guides/relevance.md)
 

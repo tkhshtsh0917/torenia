@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "torenia"
-version = "0.2.0"
-description = "Japanese retrieval decisions for ranking passages and checking evidence sufficiency"
+version = "0.3.0"
+description = "Japanese retrieval decisions for ranking passages, reviewing claims and checking evidence sufficiency"
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE.md"]

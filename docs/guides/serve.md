@@ -1,6 +1,6 @@
 # Serve the model with llama.cpp
 
-This page covers the published v0.1.0 stop model. For the v0.2.0 relevance model, see [Rank Japanese passages](relevance.md).
+This page covers the published v0.1.0 stop model. For the v0.3.0 relevance model, see [Rank Japanese passages](relevance.md).
 
 The GGUF files carry the prompt template and a temperature in their metadata, and llama.cpp's server answers
 the decision on its native `/v1/systemone` endpoint. No Python is needed at serving time.
@@ -31,23 +31,25 @@ as well; if it does not, build the commit above.
 
 ## Get the model
 
-The GGUF files are in [tkhshtsh0917/torenia-4B-GGUF](https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF), and the
-[model card](https://huggingface.co/tkhshtsh0917/torenia-4B) is beside the weights for Transformers:
+The GGUF files are in [tkhshtsh0917/torenia-4B-GGUF](https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF/tree/d4cd8e66e0bec4270e2517388f24dc14d1a7a435), and the
+[model card](https://huggingface.co/tkhshtsh0917/torenia-4B/tree/19092b78bdeb9eefab055e9299c4afcca84ee799) is beside the weights for Transformers:
 
 ```bash
-hf download tkhshtsh0917/torenia-4B-GGUF torenia-4b-Q8_0.gguf --local-dir .
+hf download tkhshtsh0917/torenia-4B-GGUF torenia-4b-Q8_0.gguf SHA256SUMS --revision d4cd8e66e0bec4270e2517388f24dc14d1a7a435 --local-dir ./stop-010 &&
+echo '63bd86adbc006d3c9a44f24742acafb38743c8a554c026a3e7bad4e2f921c9d5  ./stop-010/torenia-4b-Q8_0.gguf' | shasum -a 256 -c -
 ```
 
 ## Start it
 
 ```bash
-llama-server -m torenia-4b-Q8_0.gguf -c 8192 --parallel 1 --flash-attn on --no-context-shift --port 8099
+llama-server -m ./stop-010/torenia-4b-Q8_0.gguf -c 8192 --parallel 1 --flash-attn on --no-context-shift --port 8099
 ```
 
 From your own build, the server is `build/bin/llama-server`.
 
-`-hf tkhshtsh0917/torenia-4B-GGUF:Q8_0` in place of `-m torenia-4b-Q8_0.gguf` downloads the file and starts it in
-one step.
+Stop if the checksum fails. An unpinned Hub shortcut may load a different model as the default
+revision evolves. Always use the pinned stop file with the stop prompt. Its published Q8_0 threshold
+is 0.0407. Keep the [v0.3.0 review service](review.md) in its own directory on another port.
 
 `-c 8192` is the longest input the model was trained on. With `--no-context-shift`, a longer input is refused
 instead of cut.
@@ -92,7 +94,7 @@ example):
 {"answers": {"sufficient": {"type": "noul", "noul": 0.98}}}
 ```
 
-Stop when `noul` reaches the threshold given in the [model card](https://huggingface.co/tkhshtsh0917/torenia-4B), and keep searching otherwise.
+Stop when `noul` reaches the threshold given in the [model card](https://huggingface.co/tkhshtsh0917/torenia-4B/tree/19092b78bdeb9eefab055e9299c4afcca84ee799), and keep searching otherwise.
 The model card also says how the threshold was set; check it on your own search before relying on it
 ([calibrate](calibrate.md)).
 

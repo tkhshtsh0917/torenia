@@ -3,7 +3,7 @@
 The model was trained on synthetic evidence. On real search results its probabilities need a stop threshold,
 and perhaps a temperature, set on states from the search you will use it with: the evidence one search engine
 returns (its length, its form) can call for a different threshold than another's. The
-[model card](https://huggingface.co/tkhshtsh0917/torenia-4B) gives the threshold that was set for the web search it was evaluated on; this guide
+[model card](https://huggingface.co/tkhshtsh0917/torenia-4B/tree/19092b78bdeb9eefab055e9299c4afcca84ee799) gives the threshold that was set for the web search it was evaluated on; this guide
 sets one on yours.
 
 ## What you need

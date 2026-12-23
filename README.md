@@ -1,13 +1,18 @@
 # ![torenia](assets/wordmark.svg)
 
-torenia scores Japanese search evidence. Choose the model for the decision you need.
+torenia scores Japanese search evidence. Use one 4B model to rank passages for a question and flag claims
+that need a closer look at a cited source. v0.3.0 reuses the v0.2.0 weights and adds a single-source review
+workflow (preview). Existing v0.2.0 users can keep their files and update the code.
+
+**Select the revision explicitly.** The original stop model uses the same repository names and Q8_0 filename.
+Keep separate directories and check the digest before starting either server. Stop if a check fails.
 
 | Use case | Transformers | GGUF | Guide |
 | --- | --- | --- | --- |
-| Rank passages for review · v0.2.0 | [torenia-4B-relevance](https://huggingface.co/tkhshtsh0917/torenia-4B-relevance) | [Q8_0 recommended](https://huggingface.co/tkhshtsh0917/torenia-4B-relevance-GGUF) | [Rank passages](docs/guides/relevance.md) |
-| Decide whether to stop searching · v0.1.0 | [torenia-4B](https://huggingface.co/tkhshtsh0917/torenia-4B) | [Stop model GGUF](https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF) | [Serve the stop model](docs/guides/serve.md) |
+| Rank passages and review claims · v0.3.0 | [torenia-4B](https://huggingface.co/tkhshtsh0917/torenia-4B/tree/v0.3.0) | [Q8_0 recommended](https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF/tree/v0.3.0) | [Ranking](docs/guides/relevance.md) · [Claim review](docs/guides/review.md) |
+| Decide whether to stop searching · v0.1.0 | [torenia-4B](https://huggingface.co/tkhshtsh0917/torenia-4B/tree/19092b78bdeb9eefab055e9299c4afcca84ee799) | [Stop model GGUF](https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF/tree/d4cd8e66e0bec4270e2517388f24dc14d1a7a435) | [Serve the stop model](docs/guides/serve.md) |
 
-## Rank Japanese passages with v0.2.0
+## Rank Japanese passages with v0.3.0
 
 Score each retrieved passage against one question. A passage that answers one part of the question can rank first
 even when the other parts still need evidence. Use the ordering to prioritize human review. Check low ranks too,
@@ -16,8 +21,9 @@ and keep the final labeling decision with a reviewer.
 From this checkout, use the Hugging Face CLI and a llama.cpp build with `/v1/systemone` (tested with build 13368).
 
 ```bash
-hf download tkhshtsh0917/torenia-4B-relevance-GGUF torenia-4b-Q8_0.gguf SHA256SUMS --local-dir ./relevance-gguf
-llama-server -m ./relevance-gguf/torenia-4b-Q8_0.gguf -c 2048 --parallel 1 \
+hf download tkhshtsh0917/torenia-4B-GGUF torenia-4b-Q8_0.gguf SHA256SUMS --revision v0.3.0 --local-dir ./torenia-030 &&
+echo '9589aec994789995d52fc260c75d904c5152ee909cc574b60abc91a5693e70b5  ./torenia-030/torenia-4b-Q8_0.gguf' | shasum -a 256 -c - &&
+llama-server -m ./torenia-030/torenia-4b-Q8_0.gguf -c 2048 --parallel 1 \
   --flash-attn on --no-context-shift --host 127.0.0.1 --port 8100
 ```
 
@@ -36,14 +42,27 @@ passages with **0.8324 MAP**. The same decision interface on the base model scor
 per question would miss 175 of 1,594 positive passages. These results concern reranking a judged pool.
 See the [evaluation and limits](docs/guides/relevance.md#evidence-for-this-use) before applying them elsewhere.
 
+## Review claims with the same server
+
+```bash
+uv run --locked python examples/review_evidence.py --server http://127.0.0.1:8100
+```
+
+Read `passages` from most to least relevant. Read `review_first` from weakest to strongest support.
+In the fictional example, the source gives 1995 for a library whose claimed opening year is 1992.
+Check that claim first. The [preview guide](docs/guides/review.md) covers input, evaluation and limitations.
+Keep every claim in the queue. A high score can still hide a contradiction.
+
 ## Check evidence sufficiency with v0.1.0
 
-Use the [v0.1.0 stop model](https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF) to decide whether the
+Use the [v0.1.0 stop model](https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF/tree/d4cd8e66e0bec4270e2517388f24dc14d1a7a435) to decide whether the
 evidence covers the entire question. Follow the [serving guide](docs/guides/serve.md) for the server build
 and the request format. Keep its 8,192-token context and threshold separate from the relevance service.
 
 ```bash
-llama-server -hf tkhshtsh0917/torenia-4B-GGUF:Q8_0 -c 8192 --parallel 1 --flash-attn on --no-context-shift --port 8099
+hf download tkhshtsh0917/torenia-4B-GGUF torenia-4b-Q8_0.gguf SHA256SUMS --revision d4cd8e66e0bec4270e2517388f24dc14d1a7a435 --local-dir ./stop-010 &&
+echo '63bd86adbc006d3c9a44f24742acafb38743c8a554c026a3e7bad4e2f921c9d5  ./stop-010/torenia-4b-Q8_0.gguf' | shasum -a 256 -c - &&
+llama-server -m ./stop-010/torenia-4b-Q8_0.gguf -c 8192 --parallel 1 --flash-attn on --no-context-shift --port 8099
 ```
 
 Stop when the returned probability reaches the threshold of the model card, and check that threshold on your own search ([docs/guides/calibrate.md](docs/guides/calibrate.md)). The default recipe targets this task. Each model card describes its own training mix. The checkout does not include the full training sets or reproduce either release end to end.
@@ -54,7 +73,7 @@ The following design describes the published v0.1.0 stop model.
 
 - **Task:** evidence sufficiency as a yes/no (`noul`) decision, made after a search has started: stop and answer, or keep searching. Whether to search at all is left to the agent or RAG pipeline.
 - **Model:** Qwen3.5-4B with a LoRA adapter and a head over option codes, trained with this repository's training loop (adapted from [saihai](https://github.com/hotchpotch/saihai); saihai is not a dependency).
-- **Serving:** a GGUF file for [llama.cpp](https://github.com/ggml-org/llama.cpp)'s native `/v1/systemone` endpoint. The prompt template and a temperature are stored in the file's metadata. `torenia export gguf` writes the temperature of the export, which is 1 from training; the [model card](https://huggingface.co/tkhshtsh0917/torenia-4B) gives the recommended stop threshold and how it was set, and `torenia calibrate` fits a temperature and a threshold on your own labelled states.
+- **Serving:** a GGUF file for [llama.cpp](https://github.com/ggml-org/llama.cpp)'s native `/v1/systemone` endpoint. The prompt template and a temperature are stored in the file's metadata. `torenia export gguf` writes the temperature of the export, which is 1 from training; the [model card](https://huggingface.co/tkhshtsh0917/torenia-4B/tree/19092b78bdeb9eefab055e9299c4afcca84ee799) gives the recommended stop threshold and how it was set, and `torenia calibrate` fits a temperature and a threshold on your own labelled states.
 - **Data:** every training row is synthetic. A program draws a fictional setting (entities, facts, values), and self-hosted open-weight models write the question and the evidence from it. The fixed words of a setting, such as entity types and attribute names, come from tables that a coding agent drafted and the maintainer read and approved in full ([docs/vocabulary.md](docs/vocabulary.md), `torenia synth vocabulary`). Labels come from how each row was constructed, and two other models point at defects. No question, evidence text, instruction or label is written by a hosted model API.
 - **Evaluation:** `torenia score` reports the stop decision on a held-out synthetic split, with an exact one-sided upper bound on the false-stop rate. `torenia calibrate` and `torenia compare` read labelled states from real searches in the same record format; those states and their labels are made outside this repository.
 

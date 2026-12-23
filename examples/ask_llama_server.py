@@ -5,7 +5,7 @@ The request is the one `docs/guides/serve.md` shows: the question and the eviden
 shown, the instruction, and the two criteria of the yes/no (`noul`) decision. The answer is the probability
 that the evidence already answers every requirement of the question. Start the server first (see the guide):
 
-    llama-server -m torenia-4b-Q8_0.gguf -c 8192 --parallel 1 --flash-attn on --no-context-shift --port 8099
+    llama-server -m ./stop-010/torenia-4b-Q8_0.gguf -c 8192 --parallel 1 --flash-attn on --no-context-shift --port 8099
     uv run python examples/ask_llama_server.py --threshold T
     uv run python examples/ask_llama_server.py --state state.json --threshold T
 
