@@ -1,5 +1,7 @@
 # Serve the model with llama.cpp
 
+This page covers the published v0.1.0 stop model. For the v0.2.0 candidate, see [Rank Japanese passages](relevance.md).
+
 The GGUF files carry the prompt template and a temperature in their metadata, and llama.cpp's server answers
 the decision on its native `/v1/systemone` endpoint. No Python is needed at serving time.
 

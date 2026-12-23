@@ -26,6 +26,14 @@ is checked.
 
 <div class="grid cards" markdown>
 
+-   :material-sort-descending:{ .lg .middle } **Rank passages for review**
+
+    ---
+
+    Use the v0.2.0 candidate with one Japanese question and a set of retrieved passages.
+
+    [:octicons-arrow-right-24: Rank passages](guides/relevance.md)
+
 -   :material-server:{ .lg .middle } **Ask whether to stop**
 
     ---

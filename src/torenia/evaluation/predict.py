@@ -25,7 +25,7 @@ Record = dict[str, Any]
 """One line of `torenia.records` output: `id`, `input`, `target` and `metadata`."""
 
 
-def ask(server: str, record: Record) -> float | list[float]:
+def ask(server: str, record: Record, *, max_tokens: int | None = None) -> float | list[float]:
     """Send one record to llama-server's `/v1/systemone` and read probabilities in input order."""
     inp = record["input"]
     kind = inp["type"]
@@ -52,10 +52,18 @@ def ask(server: str, record: Record) -> float | list[float]:
         headers={"Content-Type": "application/json"},
     )
     with urlopen(request, timeout=600) as response:
-        answer = json.load(response)["answers"]["q"]
+        payload = json.load(response)
+    if max_tokens is not None:
+        count = payload.get("usage", {}).get("input_tokens")
+        if type(count) is not int or not 0 < count <= max_tokens:
+            raise ValueError(f"missing or invalid input length (limit {max_tokens} tokens)")
+    answer = payload["answers"]["q"]
 
     if kind == "noul":
-        return float(answer["noul"])
+        value = answer["noul"]
+        if max_tokens is not None and type(value) not in (int, float):
+            raise ValueError("expected a numeric noul score")
+        return float(value)
     return [float(answer["probabilities"][label]) for label in labels]
 
 

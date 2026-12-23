@@ -3,6 +3,11 @@
 The scripts in [`examples/`](https://github.com/tkhshtsh0917/torenia/tree/main/examples) are short and
 complete; each says in its first lines what it shows and how to run it.
 
+## Rank retrieved passages
+
+With the v0.2.0 relevance candidate, [rank passages for review](guides/relevance.md) with
+`examples/rank_passages.py`. It scores each passage independently and keeps the original rank and ID.
+
 ## Ask a running server
 
 `ask_llama_server.py` sends one state to llama-server's `/v1/systemone` (see [serve](guides/serve.md)) and

@@ -4,6 +4,13 @@ Stop-or-search decisions for Japanese retrieval agents, trained on synthetic dat
 
 torenia is a small Japanese decision model for agentic search and RAG. Given a question and the evidence retrieved so far, it returns the probability that the evidence already satisfies every requirement of the question, so an agent can stop searching and answer, or keep searching.
 
+## Rank passages with the v0.2.0 candidate
+
+The [relevance guide](docs/guides/relevance.md) shows how to rank Japanese passages for human review
+with a local copy of the candidate. Its binary question asks whether one passage answers any part of
+the query. A passage can rank first while the question still needs more evidence. The commands below
+continue to use the published v0.1.0 stop model.
+
 ## Quick start
 
 The model is on Hugging Face: [tkhshtsh0917/torenia-4B](https://huggingface.co/tkhshtsh0917/torenia-4B) (the weights for Transformers), and its GGUF files are in [tkhshtsh0917/torenia-4B-GGUF](https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF). The model card gives the stop threshold, how it was set and how the model was evaluated. Serve the GGUF with llama.cpp (build it as in [docs/guides/serve.md](docs/guides/serve.md)) and ask it with the request shown there:

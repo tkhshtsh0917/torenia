@@ -1,0 +1,115 @@
+# Rank Japanese passages for review
+
+**v0.2.0 release candidate.** This guide assumes a local copy of the relevance weights.
+The published v0.1.0 stop model and its download commands stay available in the [serving guide](serve.md).
+
+Use this model after a search. Given one question and one passage, the relevance prompt asks whether the passage
+explicitly answers any part of the question. Score every candidate independently and sort within the question.
+Keep each ID so a reviewer can inspect the original evidence.
+
+## Try two passages
+
+Start a separate server for the relevance file. The reference run used llama.cpp build 13368,
+one slot and a 2,048-token context. The example uses port 8100 to leave the stop service on port 8099.
+
+```bash
+llama-server -m /path/to/relevance/torenia-4b-Q8_0.gguf -c 2048 --parallel 1 \
+  --flash-attn on --no-context-shift --host 127.0.0.1 --port 8100
+```
+
+In the repository, run the built-in example from another terminal.
+
+```bash
+uv run python examples/rank_passages.py --server http://127.0.0.1:8100
+```
+
+The question asks when two libraries opened. One passage gives a closing day, the other gives one opening year.
+Here is the same input as a file you can adapt for `--input passages.json`.
+
+```json
+{
+  "question": "青谷図書館と白浜図書館の開館年はそれぞれ何年ですか。",
+  "passages": [
+    {"id": "hours", "source": "example.org", "title": "図書館の沿革", "text": "白浜図書館の休館日は毎週月曜日である。"},
+    {"id": "year", "source": "example.org", "title": "図書館の沿革", "text": "青谷図書館は1987年に開館した。"}
+  ]
+}
+```
+
+The result contains `id`, `original_rank` (starting at 1), and `score`. The reference Q8_0 gives
+`year` the higher score. A reviewer still needs evidence for the second library.
+The example keeps all rows, breaks ties in input order and fails the request if a passage cannot be scored.
+Provide unique nonempty string IDs and text. The title and source are strings and may be empty.
+
+With a local Transformers export, pass the directory containing `decision_inference.json` and the weights.
+
+```bash
+uv run --group model python examples/rank_passages.py --export /path/to/relevance --device cpu
+```
+
+## Request contract
+
+Send one request per passage to `POST /v1/systemone`. Keep the question, title, source and passage text.
+Number each independent passage 1. Keep internal IDs, search ranks and labels outside the prompt.
+
+```json
+{
+  "state": {
+    "question": "青谷図書館と白浜図書館の開館年はそれぞれ何年ですか。",
+    "evidence": [
+      {"number": 1, "source": "example.org", "title": "図書館の沿革", "text": "青谷図書館は1987年に開館した。"}
+    ]
+  },
+  "questions": {
+    "q": {
+      "type": "noul",
+      "instructions": "この一件に質問への答えの少なくとも一部が明記されているか。",
+      "criteria": {"false": "いいえ", "true": "はい"}
+    }
+  }
+}
+```
+
+Sort by `answers.q.noul` in descending order. The Transformers client reads the second option.
+The limit of 2,048 tokens includes the rendered question, evidence, instructions and options. Disable context
+shifting, reject overlength requests and check the reported input length. If a document needs splitting,
+evaluate the resulting passage boundaries and aggregation on your own retrieval task.
+
+## Evidence for this use
+
+The fixed Q8_0 candidate ranked 7,663 judged passages for 738 questions in the Japanese development split
+of [MIRACL](https://huggingface.co/datasets/miracl/miracl). The candidate pool for each question contained
+both positive and negative judgments. The evaluation excluded prior overlaps, potential repeats and an overlength
+case. It used the [published corpus](https://huggingface.co/datasets/miracl/miracl-corpus).
+All models saw the same candidate sets. Each question has equal weight in mean average precision (MAP).
+Equal scores enter precision together. At a review boundary we report the expectation under random tie breaking.
+
+| Model | MAP | Positive passages recovered in the top half |
+| --- | ---: | ---: |
+| torenia 4B relevance Q8_0 | 0.8324 | 89.02% |
+| Qwen3.5-4B without torenia fine-tuning, same decision interface | 0.7674 | 84.76% |
+| Ruri v3 310M embedding similarity | 0.7819 | 83.06% |
+
+The predeclared MAP improvement over the base was 0.0650 (95% paired interval 0.0476 to 0.0823).
+We resampled 647 groups of related questions 4,000 times. The Ruri comparison was exploratory.
+In a separate web evaluation with AI judgments, the MAP difference over the base on 101 mixed questions was
+0.0116 (95% interval −0.0149 to 0.0404). Performance on a full index, new domains and questions without
+any relevant candidates remains uncertain.
+
+## Decide what to review
+
+Reviewing the top half per question, rounded up, would show 3,942 passages and miss 175 of the 1,594 positives.
+In a follow-up count, 621 questions had all positives in the top half, 105 had some, and 12 had none.
+Scoring still requires every candidate. The experiment did not measure time saved by human reviewers.
+
+Of 2,134 scores at or above 0.9, 878 belonged to passages judged negative. A score at or below 0.1
+also occurred for 201 positives. Use the order to prioritize inspection, audit low ranks and have reviewers
+assign final labels. Keep a separate sufficiency check for the complete question. The four-level usefulness
+score used in some research experiments has a different prompt and readout.
+
+## Keep an existing stop service working
+
+Leave the v0.1.0 file, 8,192-token serving configuration, prompt, temperature and threshold together.
+Select the relevance weights by an explicit path. Avoid sharing a server alias, cache key or threshold
+between the two tasks. Preserve the retrieval order for rollback. If scoring fails, report the failure
+or present the original list clearly marked as unranked.

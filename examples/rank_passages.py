@@ -1,0 +1,54 @@
+"""Rank passages with the v0.2.0 relevance candidate. Supply either a local server or a model directory."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from typing import Any
+
+from torenia.decision import read_contract
+from torenia.evaluation.predict import Record, ask, export_predictor
+from torenia.relevance import MAX_INPUT_TOKENS, rank
+
+EXAMPLE = {
+    "question": "青谷図書館と白浜図書館の開館年はそれぞれ何年ですか。",
+    "passages": [
+        {
+            "id": "hours",
+            "source": "example.org",
+            "title": "図書館の沿革",
+            "text": "白浜図書館の休館日は毎週月曜日である。",
+        },
+        {"id": "year", "source": "example.org", "title": "図書館の沿革", "text": "青谷図書館は1987年に開館した。"},
+    ],
+}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--server", help="base URL of a relevance llama-server with context shifting disabled")
+    source.add_argument("--export", type=Path, help="local relevance model directory")
+    parser.add_argument("--device", default="cpu", help="device for --export")
+    parser.add_argument("--input", type=Path, help="JSON with question and passages (defaults to a fictional example)")
+    args = parser.parse_args()
+    data: dict[str, Any] = json.loads(args.input.read_text(encoding="utf-8")) if args.input else EXAMPLE
+    if not isinstance(data, dict) or not {"question", "passages"} <= data.keys():
+        parser.error("input needs question and passages")
+
+    def server_predict(record: Record) -> float | list[float]:
+        return ask(args.server.rstrip("/"), record, max_tokens=MAX_INPUT_TOKENS)
+
+    if args.export:
+        if read_contract(args.export)["max_input_tokens"] != MAX_INPUT_TOKENS:
+            parser.error("expected the 2,048-token relevance export")
+        predict = export_predictor(args.export, args.device)
+    else:
+        predict = server_predict
+    result = rank(data["question"], data["passages"], predict)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
