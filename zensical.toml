@@ -2,7 +2,7 @@
 
 [project]
 site_name = "torenia"
-site_description = "A Japanese stop-or-search decision model for search agents: data, training and export"
+site_description = "Japanese retrieval decisions for passage ranking and evidence sufficiency"
 site_url = "https://tkhshtsh0917.github.io/torenia/"
 repo_url = "https://github.com/tkhshtsh0917/torenia"
 repo_name = "tkhshtsh0917/torenia"

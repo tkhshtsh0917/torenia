@@ -8,16 +8,15 @@ hide:
 
 # torenia
 
-A Japanese stop-or-search decision model for search agents, trained on synthetic data that records how every
-row was made, with tools to set the stop threshold on your own search.
+Japanese retrieval decisions for ranking passages and checking whether a search has enough evidence.
 
-[Serve the model](guides/serve.md){ .md-button .md-button--primary }
+[Rank passages · v0.2.0 RC](guides/relevance.md){ .md-button .md-button--primary }
+[Serve the stop model · v0.1.0](guides/serve.md){ .md-button }
 [Calibrate on your search](guides/calibrate.md){ .md-button }
-[Model on Hugging Face](https://huggingface.co/tkhshtsh0917/torenia-4B){ .md-button }
 
 </div>
 
-Given a question and the evidence retrieved so far, the model returns the probability that the evidence already
+With v0.1.0, the stop model returns the probability that the evidence already
 answers every requirement of the question, so that an agent can stop searching and answer, or keep searching.
 llama.cpp serves it as a GGUF file; a Transformers export is published too. The
 [README](https://github.com/tkhshtsh0917/torenia/blob/main/README.md) gives the overview, the commands and the

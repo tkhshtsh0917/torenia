@@ -44,8 +44,11 @@ Provide unique nonempty string IDs and text. The title and source are strings an
 With a local Transformers export, pass the directory containing `decision_inference.json` and the weights.
 
 ```bash
-uv run --group model python examples/rank_passages.py --export /path/to/relevance --device cpu
+uv run --group model python examples/rank_passages.py --export /path/to/relevance --device cpu --bf16
 ```
+
+On a CPU with BF16 support, `--bf16` keeps the weights at about 9 GiB. Omit this flag for the
+float32 CPU path (about 18 GiB of weights). Both need extra memory during inference.
 
 ## Request contract
 
@@ -95,6 +98,24 @@ We resampled 647 groups of related questions 4,000 times. The Ruri comparison wa
 In a separate web evaluation with AI judgments, the MAP difference over the base on 101 mixed questions was
 0.0116 (95% interval −0.0149 to 0.0404). Performance on a full index, new domains and questions without
 any relevant candidates remains uncertain.
+
+## Choose a local file
+
+The same 738 questions were replayed to check the effects of quantization. All three rows refer to GGUF.
+For the reference results above, use Q8_0.
+
+| Format | GiB | MAP | Positive recall in top half | Same first passage as Q8_0 |
+| --- | ---: | ---: | ---: | ---: |
+| Q8_0 | 4.80 | 0.8324 | 89.02% | 738/738 |
+| BF16 | 9.03 | 0.8323 | 89.02% | 722/738 |
+| Q4_K_M | 2.89 | 0.8338 | 89.21% | 637/738 |
+
+Q4_K_M is smaller and its aggregate results were close, but the first passage changed on 101 questions.
+In 28 cases a positive passage gave way to a negative one, and in 26 the reverse happened.
+The first-place overlap of 86.3% fell short of our 90% target for recommending a smaller substitute.
+We also checked for losses of at most 0.01 in MAP and two percentage points in recall.
+These are engineering checks on a previously evaluated sample. They do not show that Q4_K_M is superior.
+Record the exact model file and runtime if you need repeatable review queues.
 
 ## Decide what to review
 

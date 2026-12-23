@@ -1,8 +1,11 @@
 # ![torenia](assets/wordmark.svg)
 
-Stop-or-search decisions for Japanese retrieval agents, trained on synthetic data that records how every row was made, with tools to set the stop threshold on your own search.
+torenia scores Japanese search evidence. Use it to order retrieved passages for review or to decide whether a search agent has enough evidence to answer.
 
-torenia is a small Japanese decision model for agentic search and RAG. Given a question and the evidence retrieved so far, it returns the probability that the evidence already satisfies every requirement of the question, so an agent can stop searching and answer, or keep searching.
+| Use case | Model | Start here |
+| --- | --- | --- |
+| Rank passages for one question | v0.2.0-rc.1 relevance candidate, local files | [Rank passages](docs/guides/relevance.md) |
+| Decide whether to stop searching | v0.1.0 published model | [Serve the stop model](docs/guides/serve.md) |
 
 ## Rank passages with the v0.2.0 candidate
 
@@ -13,7 +16,7 @@ continue to use the published v0.1.0 stop model.
 
 ## Quick start
 
-The model is on Hugging Face: [tkhshtsh0917/torenia-4B](https://huggingface.co/tkhshtsh0917/torenia-4B) (the weights for Transformers), and its GGUF files are in [tkhshtsh0917/torenia-4B-GGUF](https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF). The model card gives the stop threshold, how it was set and how the model was evaluated. Serve the GGUF with llama.cpp (build it as in [docs/guides/serve.md](docs/guides/serve.md)) and ask it with the request shown there:
+The v0.1.0 stop model is on Hugging Face: [tkhshtsh0917/torenia-4B](https://huggingface.co/tkhshtsh0917/torenia-4B) (the weights for Transformers), and its GGUF files are in [tkhshtsh0917/torenia-4B-GGUF](https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF). The model card gives the stop threshold, how it was set and how the model was evaluated. Serve the GGUF with llama.cpp (build it as in [docs/guides/serve.md](docs/guides/serve.md)) and ask it with the request shown there:
 
 ```bash
 llama-server -hf tkhshtsh0917/torenia-4B-GGUF:Q8_0 -c 8192 --parallel 1 --flash-attn on --no-context-shift --port 8099
@@ -22,6 +25,8 @@ llama-server -hf tkhshtsh0917/torenia-4B-GGUF:Q8_0 -c 8192 --parallel 1 --flash-
 Stop when the returned probability reaches the threshold of the model card, and check that threshold on your own search ([docs/guides/calibrate.md](docs/guides/calibrate.md)). The rest of this README is about the code. Its default recipe makes a model of this kind; the released model was trained with this training loop on a larger mix of training data (targets from a teacher model, states without labels, synthetic verification records) that this repository does not build, as its model card describes.
 
 ## Design
+
+The following design describes the published v0.1.0 stop model.
 
 - **Task:** evidence sufficiency as a yes/no (`noul`) decision, made after a search has started: stop and answer, or keep searching. Whether to search at all is left to the agent or RAG pipeline.
 - **Model:** Qwen3.5-4B with a LoRA adapter and a head over option codes, trained with this repository's training loop (adapted from [saihai](https://github.com/hotchpotch/saihai); saihai is not a dependency).

@@ -109,3 +109,23 @@ def test_bad_input_before_inference(invalid: list[dict[str, Any]]) -> None:
 def test_bad_score(score: float | list[float]) -> None:
     with pytest.raises(ValueError):
         rank(QUESTION, [passage("a")], lambda _: score)
+
+
+def test_export_dtype(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    from torenia import decision
+
+    settings: dict[str, Any] = {}
+
+    class LocalModel:
+        def __init__(self, path: Path, device: str, dtype: Any = None) -> None:
+            settings.update(path=path, device=device, dtype=dtype)
+
+        def predict(self, inp: dict[str, Any]) -> dict[str, Any]:
+            assert inp["type"] == "noul"
+            return {"probabilities": [0.125, 0.875]}
+
+    monkeypatch.setattr(decision, "DecisionModel", LocalModel)
+    for mode in (None, object()):
+        call = predict.export_predictor(tmp_path, "cpu", dtype=mode)
+        assert settings == {"path": tmp_path, "device": "cpu", "dtype": mode}
+        assert call(records(QUESTION, [passage("a")])[0]) == 0.875

@@ -67,11 +67,11 @@ def ask(server: str, record: Record, *, max_tokens: int | None = None) -> float 
     return [float(answer["probabilities"][label]) for label in labels]
 
 
-def export_predictor(export: Path, device: str) -> Callable[[Record], float | list[float]]:
+def export_predictor(export: Path, device: str, *, dtype: Any = None) -> Callable[[Record], float | list[float]]:
     """Load an export with Transformers (torenia.decision)."""
     from torenia.decision import DecisionModel
 
-    model = DecisionModel(export, device=device)
+    model = DecisionModel(export, device=device, dtype=dtype)
 
     def predict(record: Record) -> float | list[float]:
         probs: list[float] = model.predict(record["input"])["probabilities"]

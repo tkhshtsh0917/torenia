@@ -31,8 +31,11 @@ def main() -> None:
     source.add_argument("--server", help="base URL of a relevance llama-server with context shifting disabled")
     source.add_argument("--export", type=Path, help="local relevance model directory")
     parser.add_argument("--device", default="cpu", help="device for --export")
+    parser.add_argument("--bf16", action="store_true", help="keep the export weights in BF16 on supported devices")
     parser.add_argument("--input", type=Path, help="JSON with question and passages (defaults to a fictional example)")
     args = parser.parse_args()
+    if args.bf16 and not args.export:
+        parser.error("--bf16 requires --export")
     data: dict[str, Any] = json.loads(args.input.read_text(encoding="utf-8")) if args.input else EXAMPLE
     if not isinstance(data, dict) or not {"question", "passages"} <= data.keys():
         parser.error("input needs question and passages")
@@ -43,7 +46,12 @@ def main() -> None:
     if args.export:
         if read_contract(args.export)["max_input_tokens"] != MAX_INPUT_TOKENS:
             parser.error("expected the 2,048-token relevance export")
-        predict = export_predictor(args.export, args.device)
+        dtype = None
+        if args.bf16:
+            import torch
+
+            dtype = torch.bfloat16
+        predict = export_predictor(args.export, args.device, dtype=dtype)
     else:
         predict = server_predict
     result = rank(data["question"], data["passages"], predict)
