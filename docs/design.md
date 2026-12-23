@@ -1,6 +1,6 @@
 # Design
 
-This page describes v0.1.0. The [relevance guide](guides/relevance.md) covers the v0.2.0 candidate.
+This page describes v0.1.0. The [relevance guide](guides/relevance.md) covers the v0.2.0 relevance model.
 
 torenia answers one question for a search agent: does the evidence collected so far already answer every
 requirement of the question, so that the agent can stop searching and answer? This page explains what is

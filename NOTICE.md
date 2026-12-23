@@ -22,7 +22,7 @@ PyTorch, Transformers, PEFT, safetensors, scikit-learn and vLLM are installed as
 
 The task design and the calibration ideas follow SearchJev ([arXiv:2610.05107](https://arxiv.org/abs/2610.05107)). torenia uses neither its weights nor its data, and none of its code is bundled.
 
-Models named in the code and the documentation are not distributed with torenia. A model made with the default recipe is Qwen3.5-4B with trained weights merged in, and its training data is written and checked by the models below. The released model, [torenia-4B](https://huggingface.co/tkhshtsh0917/torenia-4B), is also Qwen3.5-4B with trained weights merged in; besides the data written by these models, part of its training targets are the outputs of a teacher trained the same way on Qwen3.5-9B, and the facts of its states about real entities come from [Wikidata](https://www.wikidata.org/) (CC0 1.0). Their licenses as published by their authors on 2026-12-06 (Qwen3.5-9B: 2026-12-16):
+Models named in the code and the documentation are not distributed with torenia. A model made with the default recipe is Qwen3.5-4B with trained weights merged in, and its training data is written and checked by the models below. The v0.1.0 stop model, [torenia-4B](https://huggingface.co/tkhshtsh0917/torenia-4B), is also Qwen3.5-4B with trained weights merged in; besides the data written by these models, part of its training targets are the outputs of a teacher trained the same way on Qwen3.5-9B, and the facts of its states about real entities come from [Wikidata](https://www.wikidata.org/) (CC0 1.0). Their licenses as published by their authors on 2026-12-06 (Qwen3.5-9B: 2026-12-16):
 
 | Model | Role | License |
 | --- | --- | --- |
@@ -31,5 +31,14 @@ Models named in the code and the documentation are not distributed with torenia.
 | [google/gemma-4-26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it) | writes the questions, the evidence and the instruction wordings | Apache License 2.0 |
 | [Qwen/Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B) | verifier; writes the instruction wordings of the evaluation splits | Apache License 2.0 |
 | [thinkingmachines/Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini) | verifier | Apache License 2.0, with Thinking Machines' [Model Acceptable Use Policy](https://thinkingmachines.ai/model-acceptable-use-policy/) |
+
+[torenia-4B-relevance](https://huggingface.co/tkhshtsh0917/torenia-4B-relevance) and its
+[GGUF variants](https://huggingface.co/tkhshtsh0917/torenia-4B-relevance-GGUF) are distributed separately.
+The v0.2.0 text model merges four fine-tuned Qwen3.5-4B runs. It uses synthetic decisions,
+including teacher targets and earlier verified examples, as documented on the model cards.
+The GGUFs carry the saihai decision template. The v0.2.0 conversion used the llama.cpp commit above
+and [v1.2.0](https://github.com/ggml-org/llama.cpp/tree/7b923e60af99239b876f33c192b736623ab573cf)
+for the additional quantizations. [MIRACL](https://huggingface.co/datasets/miracl/miracl) and its
+[corpus](https://huggingface.co/datasets/miracl/miracl-corpus) were used for evaluation only.
 
 Check the licenses yourself before using these models or publishing a model trained from them; this table is not legal advice.

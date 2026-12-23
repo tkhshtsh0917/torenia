@@ -1,28 +1,52 @@
 # ![torenia](assets/wordmark.svg)
 
-torenia scores Japanese search evidence. Use it to order retrieved passages for review or to decide whether a search agent has enough evidence to answer.
+torenia scores Japanese search evidence. Choose the model for the decision you need.
 
-| Use case | Model | Start here |
-| --- | --- | --- |
-| Rank passages for one question | v0.2.0-rc.1 relevance candidate, local files | [Rank passages](docs/guides/relevance.md) |
-| Decide whether to stop searching | v0.1.0 published model | [Serve the stop model](docs/guides/serve.md) |
+| Use case | Transformers | GGUF | Guide |
+| --- | --- | --- | --- |
+| Rank passages for review · v0.2.0 | [torenia-4B-relevance](https://huggingface.co/tkhshtsh0917/torenia-4B-relevance) | [Q8_0 recommended](https://huggingface.co/tkhshtsh0917/torenia-4B-relevance-GGUF) | [Rank passages](docs/guides/relevance.md) |
+| Decide whether to stop searching · v0.1.0 | [torenia-4B](https://huggingface.co/tkhshtsh0917/torenia-4B) | [Stop model GGUF](https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF) | [Serve the stop model](docs/guides/serve.md) |
 
-## Rank passages with the v0.2.0 candidate
+## Rank Japanese passages with v0.2.0
 
-The [relevance guide](docs/guides/relevance.md) shows how to rank Japanese passages for human review
-with a local copy of the candidate. Its binary question asks whether one passage answers any part of
-the query. A passage can rank first while the question still needs more evidence. The commands below
-continue to use the published v0.1.0 stop model.
+Score each retrieved passage against one question. A passage that answers one part of the question can rank first
+even when the other parts still need evidence. Use the ordering to prioritize human review. Check low ranks too,
+and keep the final labeling decision with a reviewer.
 
-## Quick start
+From this checkout, use the Hugging Face CLI and a llama.cpp build with `/v1/systemone` (tested with build 13368).
 
-The v0.1.0 stop model is on Hugging Face: [tkhshtsh0917/torenia-4B](https://huggingface.co/tkhshtsh0917/torenia-4B) (the weights for Transformers), and its GGUF files are in [tkhshtsh0917/torenia-4B-GGUF](https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF). The model card gives the stop threshold, how it was set and how the model was evaluated. Serve the GGUF with llama.cpp (build it as in [docs/guides/serve.md](docs/guides/serve.md)) and ask it with the request shown there:
+```bash
+hf download tkhshtsh0917/torenia-4B-relevance-GGUF torenia-4b-Q8_0.gguf SHA256SUMS --local-dir ./relevance-gguf
+llama-server -m ./relevance-gguf/torenia-4b-Q8_0.gguf -c 2048 --parallel 1 \
+  --flash-attn on --no-context-shift --host 127.0.0.1 --port 8100
+```
+
+Run the example in another terminal from the same checkout.
+
+```bash
+uv run --locked python examples/rank_passages.py --server http://127.0.0.1:8100
+```
+
+The passage with an opening year (`year`) should rank above a passage about a weekly closing day (`hours`).
+The [relevance guide](docs/guides/relevance.md) includes the Transformers command, a JSON example and the
+2,048-token input limit. Keep stop thresholds and prompts separate from ranking scores.
+
+On 738 questions with both positive and negative judgments from Japanese MIRACL dev, Q8_0 ranked 7,663 judged
+passages with **0.8324 MAP**. The same decision interface on the base model scored 0.7674. Reviewing the top half
+per question would miss 175 of 1,594 positive passages. These results concern reranking a judged pool.
+See the [evaluation and limits](docs/guides/relevance.md#evidence-for-this-use) before applying them elsewhere.
+
+## Check evidence sufficiency with v0.1.0
+
+Use the [v0.1.0 stop model](https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF) to decide whether the
+evidence covers the entire question. Follow the [serving guide](docs/guides/serve.md) for the server build
+and the request format. Keep its 8,192-token context and threshold separate from the relevance service.
 
 ```bash
 llama-server -hf tkhshtsh0917/torenia-4B-GGUF:Q8_0 -c 8192 --parallel 1 --flash-attn on --no-context-shift --port 8099
 ```
 
-Stop when the returned probability reaches the threshold of the model card, and check that threshold on your own search ([docs/guides/calibrate.md](docs/guides/calibrate.md)). The rest of this README is about the code. Its default recipe makes a model of this kind; the released model was trained with this training loop on a larger mix of training data (targets from a teacher model, states without labels, synthetic verification records) that this repository does not build, as its model card describes.
+Stop when the returned probability reaches the threshold of the model card, and check that threshold on your own search ([docs/guides/calibrate.md](docs/guides/calibrate.md)). The default recipe targets this task. Each model card describes its own training mix. The checkout does not include the full training sets or reproduce either release end to end.
 
 ## Design
 
@@ -95,8 +119,8 @@ torenia builds on the work of others, with thanks to their authors:
 - **[SearchJev](https://arxiv.org/abs/2610.05107)** (Cao et al., "SearchJev: A Fast and Calibrated System-1 Model for Search Agents"): the idea of a small, calibrated model that makes a search agent's short decisions, and the task design and the calibration ideas torenia follows. torenia uses none of SearchJev's weights, data or code.
 - **[saihai](https://github.com/hotchpotch/saihai)** (Apache License 2.0): the prompt format, the readout of the candidate codes, the training loop and the way the decision metadata is put into a GGUF are adapted from it, and its chat template for the decision endpoint is used unchanged. [NOTICE.md](NOTICE.md) lists the adapted parts.
 - **[llama.cpp](https://github.com/ggml-org/llama.cpp)** (MIT License): its server's `/v1/systemone` endpoint serves the model.
-- **[Qwen3.5](https://huggingface.co/Qwen/Qwen3.5-4B)** (Apache License 2.0): the base model, and the base of the released model's teacher. NOTICE.md lists the other models that write and check the training data.
-- **[Wikidata](https://www.wikidata.org/)** (CC0): the facts of the released model's training states about real entities.
+- **[Qwen3.5](https://huggingface.co/Qwen/Qwen3.5-4B)** (Apache License 2.0): the base model and the family used for the teacher. NOTICE.md lists the other models that write and check the training data.
+- **[Wikidata](https://www.wikidata.org/)** (CC0): facts about real entities in synthetic training states.
 
 ## License
 

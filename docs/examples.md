@@ -5,7 +5,7 @@ complete; each says in its first lines what it shows and how to run it.
 
 ## Rank retrieved passages
 
-With the v0.2.0 relevance candidate, [rank passages for review](guides/relevance.md) with
+With the v0.2.0 relevance model, [rank passages for review](guides/relevance.md) with
 `examples/rank_passages.py`. It scores each passage independently and keeps the original rank and ID.
 
 ## Ask a running server
@@ -45,7 +45,7 @@ uv sync --locked --group model
 uv run python examples/decide_with_transformers.py --export RUN/export --device cpu --show-prompt
 ```
 
-For the released model, download its weights and pass that folder as the export:
+For the v0.1.0 stop model, download its weights and pass that folder as the export:
 
 ```bash
 hf download tkhshtsh0917/torenia-4B --local-dir torenia-4B

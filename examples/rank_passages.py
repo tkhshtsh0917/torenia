@@ -1,4 +1,4 @@
-"""Rank passages with the v0.2.0 relevance candidate. Supply either a local server or a model directory."""
+"""Rank passages with the v0.2.0 relevance model. Supply either a local server or a model directory."""
 
 from __future__ import annotations
 

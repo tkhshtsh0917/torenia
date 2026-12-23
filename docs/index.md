@@ -10,11 +10,14 @@ hide:
 
 Japanese retrieval decisions for ranking passages and checking whether a search has enough evidence.
 
-[Rank passages · v0.2.0 RC](guides/relevance.md){ .md-button .md-button--primary }
+[Rank passages · v0.2.0](guides/relevance.md){ .md-button .md-button--primary }
 [Serve the stop model · v0.1.0](guides/serve.md){ .md-button }
 [Calibrate on your search](guides/calibrate.md){ .md-button }
 
 </div>
+
+With v0.2.0, [rank retrieved passages](guides/relevance.md) for a Japanese question. The model looks for a
+partial answer in each passage. Review the highest ranks first and audit low ranks for missed evidence.
 
 With v0.1.0, the stop model returns the probability that the evidence already
 answers every requirement of the question, so that an agent can stop searching and answer, or keep searching.
@@ -29,7 +32,7 @@ is checked.
 
     ---
 
-    Use the v0.2.0 candidate with one Japanese question and a set of retrieved passages.
+    Use the v0.2.0 relevance model with one Japanese question and a set of retrieved passages.
 
     [:octicons-arrow-right-24: Rank passages](guides/relevance.md)
 
