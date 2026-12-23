@@ -29,7 +29,14 @@ def terms(text: str) -> set[str]:
     return result
 
 
-def excerpts(question: str, claim: str, text: str, *, lengths: tuple[int, ...] = (460, 460)) -> list[Json]:
+def excerpts(
+    question: str,
+    claim: str,
+    text: str,
+    *,
+    lengths: tuple[int, ...] = (460, 460),
+    exclude: tuple[tuple[int, int], ...] = (),
+) -> list[Json]:
     """Prefer terms distinctive to the claim, then add coverage beyond the first passage."""
     if (
         not question.strip()
@@ -47,12 +54,19 @@ def excerpts(question: str, claim: str, text: str, *, lengths: tuple[int, ...] =
                     break
                 starts.add(max(0, hit.start() - 185))
     chosen: list[Json] = []
+    if any(not 0 <= a < b <= len(text) for a, b in exclude):
+        raise ValueError("invalid prior window")
     used: set[str] = set()
+    for a, b in exclude:
+        starts.update((max(0, a - 460), b))
+        used.update(terms(text[a:b]))
     for length in lengths:
         spans = {}
         fallback: int | None = None
         for i in sorted(starts):
             if any(abs(i - p["start"]) < 340 for p in chosen):
+                continue
+            if any(i < b and i + length > a for a, b in exclude):
                 continue
             s = text[i : i + length]
             if not s.strip() or re.search(r"@|0\d{1,4}-\d{1,4}-\d{4}|ignore previous|api[_ ]?key|携帯番号", s, re.I):
@@ -64,7 +78,7 @@ def excerpts(question: str, claim: str, text: str, *, lengths: tuple[int, ...] =
                 spans[i] = matched
         if not spans:
             # A lack of lexical overlap never implies a negative verdict.
-            if not chosen and fallback is not None:
+            if not exclude and not chosen and fallback is not None:
                 value = text[fallback : fallback + length]
                 chosen.append(dict(start=fallback, end=fallback + len(value), text=value, unmatched=True))
             break
@@ -84,7 +98,15 @@ def excerpts(question: str, claim: str, text: str, *, lengths: tuple[int, ...] =
     return chosen
 
 
-def source(question: str, claim: str, url: str, pages: Path, *, lengths: tuple[int, ...] = (460, 460)) -> Json:
+def source(
+    question: str,
+    claim: str,
+    url: str,
+    pages: Path,
+    *,
+    lengths: tuple[int, ...] = (460, 460),
+    exclude: tuple[tuple[int, int], ...] = (),
+) -> Json:
     """Require the saved URL to match. Preserve the raw fetch digest and hash normalized text separately."""
     path = pages / (hashlib.sha256(url.encode()).hexdigest() + ".json")
     if not path.exists():
@@ -105,7 +127,7 @@ def source(question: str, claim: str, url: str, pages: Path, *, lengths: tuple[i
     item.update(
         sha256=raw["sha256"],
         text_sha256=hashlib.sha256(text.encode()).hexdigest(),
-        passages=excerpts(question, claim, text, lengths=lengths),
+        passages=excerpts(question, claim, text, lengths=lengths, exclude=exclude),
     )
     if not item["passages"]:
         item["error"] = "no_excerpt"
