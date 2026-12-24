@@ -151,3 +151,122 @@ def test_local_example_recovers_the_second_library() -> None:
         ("standard", 1, "青谷図書館は1987年に開館した。"),
         ("form_main", 2, "白浜図書館は1997年に開館した。"),
     ]
+
+
+def form_main(body: str) -> str:
+    return f"<form><main>{body}</main></form>"
+
+
+@pytest.mark.parametrize("attr", ['aria-hidden="true"', "hidden", 'style="display:none"', "inert"])
+@pytest.mark.parametrize("merged", [False, True])
+def test_recovery_drops_table_with_unreliable_columns(attr: str, merged: bool) -> None:
+    span = 'colspan="2"' if merged else ""
+    html = form_main(
+        f"<table><tr><th {attr} {span}>着工年</th><th>開館年</th><th>閉館年</th></tr>"
+        f"<tr><td>1980年</td><td>1987年</td><td {attr} {span}>1999年</td></tr></table>"
+        "<p>別の資料</p>"
+    )
+    assert extract(html).blocks == (Passage("", "別の資料", "text", 1),)
+
+
+def test_hidden_row_with_rowspan_cannot_shift_years() -> None:
+    html = form_main(
+        '<table><tr><th>施設</th><th>開館年</th></tr><tr hidden><td rowspan="2">青谷館</td><td>1980年</td></tr>'
+        "<tr><td>1987年</td></tr></table>"
+    )
+    assert extract(html).method == "empty"
+
+
+@pytest.mark.parametrize("control", ["output", "label", "button"])
+@pytest.mark.parametrize("prefix", ["所要時間は1", ""])
+def test_control_cannot_change_a_duration(control: str, prefix: str) -> None:
+    unit = "時間" if prefix else "1時間"
+    body = f"<p>{prefix}<{control}>{unit}</{control}>30分です。</p>"
+    assert extract(form_main(body + "<p>残す</p>")).blocks == (Passage("", "残す", "text", 1),)
+    assert extract(layout(body.replace("30分", PROSE + "30分"))).method == "empty"
+
+
+def test_output_in_cell_does_not_change_a_value() -> None:
+    bad = "<table><tr><td>1<output>時間</output>30分</td></tr></table>"
+    good = "<table><tr><td>90分</td></tr></table>"
+    assert [b.text for b in extract(form_main(good + bad + good)).blocks] == ["90分", "90分"]
+
+
+@pytest.mark.parametrize("attr", ["contenteditable", 'contenteditable="TRUE"', 'contenteditable="plaintext-only"'])
+@pytest.mark.parametrize("shape", ["form", "main", "ancestor", "cell", "p"])
+def test_editability_includes_ancestors_and_candidate_itself(attr: str, shape: str) -> None:
+    html = {
+        "form": f"<form {attr}><main>下書き</main></form>",
+        "main": f"<form><main {attr}>下書き</main></form>",
+        "ancestor": f"<div {attr}>" + form_main("下書き") + "</div>",
+        "cell": layout(f"<p>{PROSE}</p>").replace("<td>", f"<td {attr}>", 1),
+        "p": layout(f"<p {attr}>{PROSE}</p>"),
+    }[shape]
+    result = extract(html)
+    assert result.method == "empty" and "editable" in result.observations
+
+
+def test_editability_can_end_or_be_overridden() -> None:
+    assert extract('<form contenteditable><main contenteditable="false">本文</main></form>').method == "form_main"
+    assert extract("<div contenteditable></div>" + form_main("本文")).method == "form_main"
+    assert (
+        extract("<div contenteditable>" + layout(f'<p contenteditable="false">{PROSE}</p>') + "</div>").method
+        == "layout_prose"
+    )
+
+
+def test_closed_dialog_cannot_outrank_static_article() -> None:
+    body = "<dialog><p>青谷館の開館年は1999年</p></dialog><p>青谷館の開館年は2000年</p>"
+    result = extract(form_main(body))
+    page = Page("https://museum.example/history", "doc", result.blocks)
+    (hit,) = retrieve(["青谷館の開館年"], lambda _: [page])
+    assert hit.block.text == "青谷館の開館年は2000年"
+    assert len(extract(form_main(body.replace("<dialog>", "<dialog open>"))).blocks) == 2
+
+
+@pytest.mark.parametrize("wrapper", [True, False])
+def test_recovery_at_column_limit(wrapper: bool) -> None:
+    def table(n: int) -> str:
+        html = "<table><tr>" + "<td></td>" * (n - 1) + "<td>1</td></tr></table>"
+        return form_main(html) if wrapper else html
+
+    assert extract(table(128)).method == ("form_main" if wrapper else "standard")
+    result = extract(table(129))
+    assert result.method == "empty" and "rejected_structure" in result.observations
+    if not wrapper:
+        with pytest.raises(ValueError, match="too many table columns"):
+            extract_content(table(129))
+
+
+def test_example_keeps_distinct_snapshots_at_the_same_url() -> None:
+    demo = runpy.run_path(str(Path(__file__).parents[1] / "examples/recover_passages.py"))
+    for query, (_, html) in demo["SNAPSHOTS"].items():
+        demo["SNAPSHOTS"][query] = ("https://library.example/history", html)
+    result = demo["recover_passages"]()
+    assert [p["method"] for p in result["passages"]] == ["standard", "form_main"]
+
+
+def test_rejected_table_preserves_the_preceding_text() -> None:
+    bad = "<table><tr><td hidden>旧館</td><td>1999年</td></tr></table>"
+    assert [b.text for b in extract(form_main("残す" + bad)).blocks] == ["残す"]
+
+
+@pytest.mark.parametrize("attr", ['aria-hidden="true"', "inert"])
+def test_skipped_visible_text_must_not_join_numbers(attr: str) -> None:
+    body = f"<p>1<span {attr}>時間</span>30分</p>"
+    result = extract(form_main(body))
+    assert result.method == "empty" and "rejected_structure" in result.observations
+
+
+def test_unclosed_editable_wrapper_is_not_trusted() -> None:
+    html = '<div contenteditable><section contenteditable="false">' + form_main("本文")
+    assert extract(html).method == "empty"
+
+
+def test_unrelated_errors_are_not_treated_as_column_limits(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(html: str) -> list[Passage]:
+        raise ValueError("unexpected")
+
+    monkeypatch.setattr("torenia.evaluation.html_recovery.extract_content", fail)
+    with pytest.raises(ValueError, match="unexpected"):
+        extract("test")

@@ -23,12 +23,12 @@ SNAPSHOTS = {
 def recover_passages() -> dict[str, object]:
     original: dict[str, list[Page]] = {}
     expanded: dict[str, list[Page]] = {}
-    methods: dict[str, str] = {}
+    methods: dict[tuple[str, str], str] = {}
     for question, (url, html) in SNAPSHOTS.items():
         digest = hashlib.sha256(html.encode("utf-8")).hexdigest()
         original[question] = [Page(url, digest, focused.extract_content(html))]
         result = html_recovery.extract(html)
-        methods[url] = result.method
+        methods[url, digest] = result.method
         expanded[question] = [Page(url, digest, result.blocks)]
 
     needs = list(SNAPSHOTS)
@@ -39,7 +39,8 @@ def recover_passages() -> dict[str, object]:
         "before": len(previous),
         "after": len(pool),
         "passages": [
-            dict(url=hit.url, method=methods[hit.url], line=hit.block.line, text=hit.block.text) for hit in pool
+            dict(url=hit.url, method=methods[hit.url, hit.digest], line=hit.block.line, text=hit.block.text)
+            for hit in pool
         ],
     }
 

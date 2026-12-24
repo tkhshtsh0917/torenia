@@ -40,16 +40,26 @@ class _RecoveryReader(_ContentReader):
         self.saw_main = False
         self.layout: list[str] = []
         self.observations: set[str] = set()
+        self.edit_scopes: list[tuple[str, bool]] = []
+        self.discard_text = False
+        self.table_start = 0
+        self.discard_table = False
+
+    def flush(self) -> None:
+        if self.discard_text:
+            if any(part.strip() for part in self.parts):
+                self.observations.add("rejected_structure")
+            # Deleting a unit or a qualifier can change the meaning of the whole passage.
+            self.parts.clear()
+            self.discard_text = False
+        else:
+            super().flush()
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         # Labels hide their text but can wrap the input itself.
         a = {k: (v or "").strip() for k, v in attrs}
         editable = tag in {"textarea", "select"} or (tag == "input" and a.get("type", "").lower() != "hidden")
-        if (
-            self.active
-            and self.skip in {"", "label"}
-            and (editable or a.get("contenteditable", "false").lower() != "false")
-        ):
+        if self.active and self.skip in {"", "label"} and editable:
             self.invalid = True
             self.observations.add("editable")
         if self.skip:
@@ -63,6 +73,7 @@ class _RecoveryReader(_ContentReader):
         wrapper = self.method == "form_main" and tag == "form"
         if (
             tag in _CONTROLS
+            or (tag == "dialog" and "open" not in a)
             or (tag in _SKIP and not wrapper)
             or "hidden" in a
             or "inert" in a
@@ -71,9 +82,26 @@ class _RecoveryReader(_ContentReader):
             or _HIDDEN.search(a.get("style", ""))
             or (tag not in {"html", "body"} and _CHROME.search(classes))
         ):
+            if self.tables:
+                # Dropped cells or rows can silently move a value to a different header.
+                self.discard_table = True
+            elif self.active and (tag in _CONTROLS or a.get("aria-hidden", "").lower() == "true" or "inert" in a):
+                # Accessibility and interaction flags can hide text from the parser
+                # while leaving it visible on the page.
+                self.discard_text = True
             if tag not in _VOID:
                 self.skip, self.depth = tag, 1
             return
+
+        # Inherit editing state even through wrappers outside the recovered region.
+        editing = bool(self.edit_scopes and self.edit_scopes[-1][1])
+        if "contenteditable" in a:
+            state = a["contenteditable"].lower()
+            if state in {"", "true", "plaintext-only", "false"}:
+                editing = state != "false"
+        if tag not in _VOID and (editing or self.edit_scopes):
+            self.edit_scopes.append((tag, editing))
+
         if self.method == "form_main":
             if wrapper:
                 if self.saw_form or self.active:
@@ -83,7 +111,7 @@ class _RecoveryReader(_ContentReader):
             if tag == "main":
                 if not self.wrapper:
                     return
-                if self.saw_main or a.get("contenteditable", "false").lower() != "false":
+                if self.saw_main:
                     self.invalid = True
                 self.saw_main = self.active = True
         elif tag in {"table", "td", "th"}:
@@ -95,13 +123,21 @@ class _RecoveryReader(_ContentReader):
             if self.active:
                 self.invalid = True
             self.active = True
+        if self.active and editing:
+            self.invalid = True
+            self.observations.add("editable")
         if self.active or tag == "title":
             super().handle_starttag(tag, attrs)
+            if tag == "table" and len(self.tables) == 1:
+                # The parent reader flushes any preceding text when the table opens.
+                self.table_start = len(self.blocks)
 
     def handle_endtag(self, tag: str) -> None:
         if self.skip:
             super().handle_endtag(tag)
             return
+        if self.edit_scopes and self.edit_scopes[-1][0] == tag:
+            self.edit_scopes.pop()
         if self.method == "form_main":
             if tag == "form":
                 if not self.wrapper or self.active:
@@ -124,6 +160,10 @@ class _RecoveryReader(_ContentReader):
             return
         if self.active or tag == "title":
             super().handle_endtag(tag)
+            if tag == "table" and not self.tables and self.discard_table:
+                del self.blocks[self.table_start :]
+                self.discard_table = False
+                self.observations.add("rejected_structure")
 
     def handle_data(self, data: str) -> None:
         if self.active or self.label == "title":
@@ -131,7 +171,7 @@ class _RecoveryReader(_ContentReader):
 
     def finish(self) -> tuple[Passage, ...]:
         self.close()
-        if self.invalid or self.skip or self.tables or self.wrapper or self.active or self.layout:
+        if self.invalid or self.skip or self.tables or self.wrapper or self.active or self.layout or self.edit_scopes:
             self.observations.add("rejected_structure")
             return ()
         if self.method == "layout_prose":
@@ -142,6 +182,16 @@ class _RecoveryReader(_ContentReader):
 
 def extract(html: str) -> Extraction:
     """Keep every nonempty focused extraction intact. Retry only empty static HTML."""
+    try:
+        return _extract(html)
+    except ValueError as exc:
+        # The standard API raises on oversized tables. Isolate just this limit per page.
+        if exc.args != ("too many table columns",):
+            raise
+        return Extraction((), "empty", ("rejected_structure",))
+
+
+def _extract(html: str) -> Extraction:
     if blocks := extract_content(html):
         return Extraction(tuple(blocks), "standard")
     methods: tuple[Literal["form_main", "layout_prose"], ...] = ("form_main", "layout_prose")
