@@ -411,3 +411,38 @@ image alternative text and numeric superscripts or subscripts. It can miss
 context, nested tables, merged data cells, long rows and script-rendered
 content. Check column bindings and units against the original page before
 relying on a selection. A high score does not establish support.
+
+### Try a field-aware shortlist
+
+`torenia.evaluation.focused` provides a separate experimental path.
+Use `extract_content(html)` in place of `extract(html)` when constructing a
+`Page`. It filters common navigation landmarks and keeps the date on an
+HTML time element near its own text. It does not propagate a page date to
+every fact. `shortlist(page, query)` returns up to three block indices using
+lexical overlap and cues such as field names, years, units and author labels.
+The cues target Japanese fact questions with some English and Chinese
+labels. They can confuse related fields, releases, regions and dates.
+
+Use `focused.retrieve(needs, search)` to keep the first shortlisted block
+per page. Add a third argument, a local prediction callback, to rank each
+shortlist with more than one block. This can cost up to three extra
+predictions per page and query before selecting the final review pair.
+Keep the HTML, the extraction version, page hash and block index together.
+Avoid reusing labels when the passage, heading or source has changed.
+
+To turn the resulting hits into input for
+[selection](relevance.md#select-evidence-for-two-requirements), assign a
+unique ID to each hit and keep the lookup table alongside the result.
+
+```python
+from torenia.evaluation import focused
+from torenia.selection import select
+
+
+def review_pair(needs, search, predict):
+    hits = focused.retrieve(needs, search, predict)
+    lookup = {str(i): hit for i, hit in enumerate(hits)}
+    passages = [dict(id=uid, **hit.evidence()) for uid, hit in lookup.items()]
+    result = select(needs, passages, predict)
+    return result, [lookup[uid] for uid in result["selected"]]
+```

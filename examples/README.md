@@ -5,6 +5,7 @@ Each script says in its first lines what it shows and how to run it. The [exampl
 | Script | What it shows | Needs |
 | --- | --- | --- |
 | [`review_evidence.py`](review_evidence.py) | rank passages and queue claims for checking with the same model | [v0.3.0 review guide](../docs/guides/review.md) |
+| [`select_passages.py`](select_passages.py) | keep one leader per requirement and show both score columns | [v0.3.0 relevance model](../docs/guides/relevance.md#select-evidence-for-two-requirements), served or exported |
 | [`rank_passages.py`](rank_passages.py) | rank Japanese passages for review, keeping every ID and original rank | [v0.3.0 relevance model](../docs/guides/relevance.md), served or exported |
 | [`ask_llama_server.py`](ask_llama_server.py) | one stop-or-search question to a running llama-server, and the decision at a threshold | a llama-server with the GGUF |
 | [`search_loop.py`](search_loop.py) | the decision inside a search loop: search, add the result, ask, stop or go on | a llama-server, or an export and the `model` group |

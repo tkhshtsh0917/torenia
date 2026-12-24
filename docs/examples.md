@@ -8,6 +8,12 @@ complete; each says in its first lines what it shows and how to run it.
 With the v0.3.0 relevance model, [rank passages for review](guides/relevance.md) with
 `examples/rank_passages.py`. It scores each passage independently and keeps the original rank and ID.
 
+## Choose passages for two requirements
+
+[Select up to two passages](guides/relevance.md#select-evidence-for-two-requirements)
+with `examples/select_passages.py` on the same relevance service.
+Supply both requirements explicitly and inspect the two score columns.
+
 ## Check claims against a single source
 
 [Review claims](guides/review.md) with `examples/review_evidence.py` on the same v0.3.0 instance.
