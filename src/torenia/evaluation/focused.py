@@ -27,7 +27,10 @@ class _ContentReader(_Reader):
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         a = {k: (v or "").strip() for k, v in attrs}
         classes = f"{a.get('class', '')} {a.get('id', '')}".lower()
-        if not self.skip and tag not in _VOID and (a.get("role", "").lower() in _ROLES or _CHROME.search(classes)):
+        # Root classes such as "vector-toc-available" describe page features.
+        # A navigation landmark inside the document still needs filtering.
+        chrome = tag not in {"html", "body"} and _CHROME.search(classes)
+        if not self.skip and tag not in _VOID and (a.get("role", "").lower() in _ROLES or chrome):
             self.skip, self.depth = tag, 1
             return
         super().handle_starttag(tag, attrs)

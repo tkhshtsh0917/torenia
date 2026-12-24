@@ -68,3 +68,32 @@ def test_competing_sources_and_editions_remain_distinguishable() -> None:
         [query], lambda _: [first, other], lambda r: float("初版" in r["input"]["state"]["evidence"][0]["text"])
     )
     assert [(h.digest, h.block_index) for h in hits] == [("digest", 1), ("other", 0)]
+
+
+@pytest.mark.parametrize("root", ["html", "body"])
+@pytest.mark.parametrize("attr", ['class="vector-feature-toc-pinned-clientpref-1"', 'id="vector-toc-available"'])
+def test_root_navigation_flags_preserve_article(root: str, attr: str) -> None:
+    body = """<title>資料館</title>
+    <div class="toc"><div>誤った目次</div></div>
+    <section role="navigation"><p>メニュー</p></section>
+    <h2>沿革</h2>
+    <p>開館日 <time datetime="2000-01-02">1月2日</time></p>
+    <table><tr><th>面積</th><td>80 m<sup>2</sup></td></tr></table>"""
+    reference = page(f"<{root}>{body}</{root}>")
+    candidate = page(f"<{root} {attr}>{body}</{root}>")
+    assert candidate == reference
+    assert len(candidate.blocks) == 2
+    assert candidate.blocks[0].line == 5 and "2000-01-02" in candidate.blocks[0].text
+    assert candidate.blocks[1].line == 6 and "沿革" in candidate.blocks[1].heading
+    (hit,) = retrieve(["資料館の面積（m²）"], lambda _: [candidate])
+    assert hit.block_index == 1 and hit.block.text == "面積 ｜ 80 m²"
+    assert hit.url == candidate.url and hit.digest == candidate.digest
+
+
+@pytest.mark.parametrize("tag", ["div", "section", "aside"])
+def test_navigation_class_still_hidden_below_root(tag: str) -> None:
+    assert not extract_content(f'<{tag} id="toc"><p>目次</p></{tag}>')
+
+
+def test_explicit_role_still_filtered_on_root() -> None:
+    assert not extract_content('<body class="vector-toc-available" role="navigation"><p>メニュー</p></body>')
