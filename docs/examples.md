@@ -10,7 +10,7 @@ With the v0.3.0 relevance model, [rank passages for review](guides/relevance.md)
 
 ## Choose passages for two requirements
 
-[Select up to two passages](guides/relevance.md#select-evidence-for-two-requirements)
+[Select up to two passages](guides/selection.md)
 with `examples/select_passages.py` on the same relevance service.
 Supply both requirements explicitly and inspect the two score columns.
 

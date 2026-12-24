@@ -1,15 +1,18 @@
 # ![torenia](assets/wordmark.svg)
 
-torenia scores Japanese search evidence. Use one 4B model to rank passages for a question and flag claims
-that need a closer look at a cited source. v0.3.0 reuses the v0.2.0 weights and adds a single-source review
-workflow (preview). Existing v0.2.0 users can keep their files and update the code.
+torenia helps reviewers find evidence in Japanese search results. Rank passages, select up to two
+passages for two explicit requirements, or prioritize claims for checking against a cited source.
+
+**Use the v0.4.0 code with the v0.3.0 model.** The new [selection helper](docs/guides/selection.md)
+uses the existing relevance prompt. If you have the v0.2.0 relevance files or v0.3.0 files, keep them
+and update the code. No new weights or Hugging Face revision are required.
 
 **Select the revision explicitly.** The original stop model uses the same repository names and Q8_0 filename.
 Keep separate directories and check the digest before starting either server. Stop if a check fails.
 
 | Use case | Transformers | GGUF | Guide |
 | --- | --- | --- | --- |
-| Rank passages and review claims · v0.3.0 | [torenia-4B](https://huggingface.co/tkhshtsh0917/torenia-4B/tree/v0.3.0) | [Q8_0 recommended](https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF/tree/v0.3.0) | [Ranking](docs/guides/relevance.md) · [Claim review](docs/guides/review.md) |
+| Rank, select and review · v0.3.0 weights | [torenia-4B](https://huggingface.co/tkhshtsh0917/torenia-4B/tree/v0.3.0) | [Q8_0 recommended](https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF/tree/v0.3.0) | [Ranking](docs/guides/relevance.md) · [Selection](docs/guides/selection.md) · [Claim review](docs/guides/review.md) |
 | Decide whether to stop searching · v0.1.0 | [torenia-4B](https://huggingface.co/tkhshtsh0917/torenia-4B/tree/19092b78bdeb9eefab055e9299c4afcca84ee799) | [Stop model GGUF](https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF/tree/d4cd8e66e0bec4270e2517388f24dc14d1a7a435) | [Serve the stop model](docs/guides/serve.md) |
 
 ## Rank Japanese passages with v0.3.0
@@ -41,6 +44,23 @@ On 738 questions with both positive and negative judgments from Japanese MIRACL 
 passages with **0.8324 MAP**. The same decision interface on the base model scored 0.7674. Reviewing the top half
 per question would miss 175 of 1,594 positive passages. These results concern reranking a judged pool.
 See the [evaluation and limits](docs/guides/relevance.md#evidence-for-this-use) before applying them elsewhere.
+
+## Select passages for two requirements
+
+If a question asks when two libraries opened, the first two results might both describe the same
+library. Give each library its own question and score the same candidates against both.
+
+```bash
+uv run --locked python examples/select_passages.py --server http://127.0.0.1:8100
+```
+
+In this example, `leaders` and `selected` are both `["blue", "white"]`. The result also includes both
+scores for every distinct passage. A passage can lead a column even when the answer is missing.
+
+In a [check on 88 new questions](docs/guides/selection.md#evaluation), AI reviewers found support
+for both requirements in **37 of 88** selections, compared with **25 of 88** for the first two candidates
+from the same pools. Scoring the whole question gave 36, as did using the base model per requirement.
+These counts measure evidence in the displayed passages. Final answer quality was outside the study.
 
 ## Review claims with the same server
 
@@ -81,7 +101,7 @@ Task design and calibration ideas follow [SearchJev](https://arxiv.org/abs/2610.
 
 ## The command
 
-Every step is one command of `torenia` (`torenia --help` lists them):
+Run `torenia --help` for the data, training and evaluation commands. The selection helper is a Python API.
 
 | Step | Commands |
 | --- | --- |

@@ -146,49 +146,10 @@ score used in some research experiments has a different prompt and readout.
 
 ## Select evidence for two requirements
 
-When two facts matter, supply both questions before ranking. Use an explicit
-subject and the required date precision, unit or region in each question.
-The same candidate list is scored against each question. The library does
-no retrieval or automatic question splitting.
-
-With the server above, try the two-library example.
-
-```bash
-uv run --locked python examples/select_passages.py --server http://127.0.0.1:8100
-```
-
-For your own file, use `--input` with `requirements` (two distinct strings)
-and `passages` in the same format as the ranking example. A local export
-also works with `--export ./torenia-hf-030 --device cpu --bf16`.
-
-```python
-from torenia.evaluation.predict import ask
-from torenia.selection import select
-
-questions = ["青谷図書館の開館年", "白浜図書館の開館年"]
-passages = [
-    dict(id="hours", source="example.org", title="利用案内", text="青谷図書館の開館時間は午前10時です。"),
-    dict(id="white", source="example.org", title="沿革", text="白浜図書館は1997年に開館した。"),
-    dict(id="blue", source="example.org", title="沿革", text="青谷図書館は1987年に開館した。"),
-]
-result = select(questions, passages, lambda r: ask("http://127.0.0.1:8100", r, max_tokens=2048))
-print(result["leaders"], result["selected"])
-```
-
-Each candidate has an ID, its original 1-based position, duplicate IDs
-and a pair of relevance scores in requirement order. The two leader IDs
-follow the same order. The review list keeps each leader once. If one
-passage leads both columns, the remaining passage with the highest sum
-fills the second slot when available. Ties follow input order.
-
-Provide unique IDs even for identical passages. The first ID represents
-all exact repeats of the same source, title and text. Budget two predictions
-per distinct passage. Keep the original URLs and any provenance keyed by
-ID in your application. With an empty list there are no predictions, both
-leaders are `None` and the review list is empty. With one distinct passage
-both leaders refer to it. If no passage supports a requirement, one can
-still rank first. Inspect each requested fact and continue searching if
-necessary. The scores do not certify coverage or authorize stopping.
+With the v0.4.0 code, use [the selection helper](selection.md) to reserve a place for each
+requirement's highest-ranked passage. Supply the two questions and the candidate passages.
+The helper reuses the same server and weights. See the [evaluation](selection.md#evaluation)
+for the effect of selecting two passages from a fixed pool.
 
 ## Keep an existing stop service working
 

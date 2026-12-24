@@ -423,6 +423,9 @@ lexical overlap and cues such as field names, years, units and author labels.
 The cues target Japanese fact questions with some English and Chinese
 labels. They can confuse related fields, releases, regions and dates.
 
+The [88-question evaluation](selection.md#evaluation) used the first shortlisted block from each page.
+The helper operates on HTML you supply. The live search loop at the top of this guide still uses summaries.
+
 Use `focused.retrieve(needs, search)` to keep the first shortlisted block
 per page. Add a third argument, a local prediction callback, to rank each
 shortlist with more than one block. This can cost up to three extra
@@ -431,7 +434,7 @@ Keep the HTML, the extraction version, page hash and block index together.
 Avoid reusing labels when the passage, heading or source has changed.
 
 To turn the resulting hits into input for
-[selection](relevance.md#select-evidence-for-two-requirements), assign a
+[selection](selection.md), assign a
 unique ID to each hit and keep the lookup table alongside the result.
 
 ```python
@@ -440,7 +443,7 @@ from torenia.selection import select
 
 
 def review_pair(needs, search, predict):
-    hits = focused.retrieve(needs, search, predict)
+    hits = focused.retrieve(needs, search)
     lookup = {str(i): hit for i, hit in enumerate(hits)}
     passages = [dict(id=uid, **hit.evidence()) for uid, hit in lookup.items()]
     result = select(needs, passages, predict)

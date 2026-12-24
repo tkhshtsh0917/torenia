@@ -8,16 +8,18 @@ hide:
 
 # torenia
 
-Rank Japanese passages and prioritize claims for source review with one 4B model.
+Rank Japanese passages, select evidence for two requirements and review claims with one 4B model.
 
-[Rank passages · v0.3.0](guides/relevance.md){ .md-button .md-button--primary }
+[Select passages · v0.4.0](guides/selection.md){ .md-button .md-button--primary }
+[Rank passages](guides/relevance.md){ .md-button }
 [Review claims · preview](guides/review.md){ .md-button }
 [Serve the stop model · v0.1.0](guides/serve.md){ .md-button }
 [Calibrate on your search](guides/calibrate.md){ .md-button }
 
 </div>
 
-With v0.3.0, [rank retrieved passages](guides/relevance.md) for a Japanese question. The model looks for a
+**Code v0.4.0 uses model revision v0.3.0.** Keep your existing v0.2.0 relevance or v0.3.0 files.
+[Choose up to two passages](guides/selection.md) for two questions or [rank retrieved passages](guides/relevance.md) for a single Japanese question. The model looks for a
 partial answer in each passage. Review the highest ranks first and audit low ranks for missed evidence.
 
 With v0.1.0, the stop model returns the probability that the evidence already

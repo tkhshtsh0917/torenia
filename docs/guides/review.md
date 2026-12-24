@@ -1,6 +1,6 @@
 # Prioritize claims for source review
 
-**Preview in v0.3.0.** Which claims should a reviewer check first? Give torenia one Japanese claim,
+**Preview using the v0.3.0 model.** Which claims should a reviewer check first? Give torenia one Japanese claim,
 its original question and one or two excerpts from the same cited page. Read the lowest support scores first.
 Keep all claims available for review, including the highest scores. The model sees only the supplied text.
 
