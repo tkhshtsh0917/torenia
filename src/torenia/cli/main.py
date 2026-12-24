@@ -42,6 +42,9 @@ COMMANDS = {
     "research report": Command(
         "torenia.evaluation.research.report", "report search outcomes by domain and question type"
     ),
+    "audit rankings": Command(
+        "torenia.evaluation.review_budget", "compare review policies on saved rankings and judgments"
+    ),
     "score": Command("torenia.evaluation.score", "metrics of the stop decision"),
     "calibrate": Command("torenia.evaluation.calibrate", "fit the temperature and choose the threshold"),
     "compare": Command("torenia.evaluation.compare", "compare two models on the same states (AUC, bootstrap)"),

@@ -63,6 +63,16 @@ passages with **0.8324 MAP**. The same decision interface on the base model scor
 per question would miss 175 of 1,594 positive passages. These results concern reranking a judged pool.
 See the [evaluation and limits](docs/guides/relevance.md#evidence-for-this-use) before applying them elsewhere.
 
+## Audit a review budget
+
+With saved rankings and judgments, compare three ways to spend the same number of reviews.
+The [offline audit](docs/guides/ranking-audit.md) shows how many relevant passages each policy
+would find and which questions would lose evidence. Try it on fictional data without a model.
+
+```bash
+uv run --locked torenia audit rankings --input examples/judged_rankings.json --details
+```
+
 ## Select passages for two requirements
 
 If a question asks when two libraries opened, the first two results might both describe the same

@@ -1,0 +1,76 @@
+{
+  "batch_id": "demo",
+  "model_id": "fictional-v1",
+  "instruction": "Does the passage answer any part of the question?",
+  "questions": [
+    {
+      "question_id": "history",
+      "hits": [
+        {"id": "1", "original_rank": 1, "score": 0.09},
+        {"id": "2", "original_rank": 2, "score": 0.08},
+        {"id": "3", "original_rank": 3, "score": 0.07},
+        {"id": "4", "original_rank": 4, "score": 0.06},
+        {"id": "5", "original_rank": 5, "score": 0.05},
+        {"id": "6", "original_rank": 6, "score": 0.04},
+        {"id": "7", "original_rank": 7, "score": 0.03},
+        {"id": "8", "original_rank": 8, "score": 0.02}
+      ],
+      "judgments": {
+        "1": 1,
+        "2": 0,
+        "3": 1,
+        "4": 0,
+        "5": 0,
+        "6": 0,
+        "7": 0,
+        "8": 0
+      }
+    },
+    {
+      "question_id": "hours",
+      "hits": [
+        {"id": "1", "original_rank": 1, "score": 0.29},
+        {"id": "2", "original_rank": 2, "score": 0.28},
+        {"id": "3", "original_rank": 3, "score": 0.27},
+        {"id": "4", "original_rank": 4, "score": 0.26},
+        {"id": "5", "original_rank": 5, "score": 0.25},
+        {"id": "6", "original_rank": 6, "score": 0.24},
+        {"id": "7", "original_rank": 7, "score": 0.23},
+        {"id": "8", "original_rank": 8, "score": 0.22}
+      ],
+      "judgments": {
+        "1": 0,
+        "2": 0,
+        "3": 1,
+        "4": 0,
+        "5": 0,
+        "6": 0,
+        "7": 0,
+        "8": 0
+      }
+    },
+    {
+      "question_id": "access",
+      "hits": [
+        {"id": "1", "original_rank": 1, "score": 0.89},
+        {"id": "2", "original_rank": 2, "score": 0.88},
+        {"id": "3", "original_rank": 3, "score": 0.87},
+        {"id": "4", "original_rank": 4, "score": 0.86},
+        {"id": "5", "original_rank": 5, "score": 0.85},
+        {"id": "6", "original_rank": 6, "score": 0.84},
+        {"id": "7", "original_rank": 7, "score": 0.83},
+        {"id": "8", "original_rank": 8, "score": 0.82}
+      ],
+      "judgments": {
+        "1": 1,
+        "2": 0,
+        "3": 0,
+        "4": 0,
+        "5": 1,
+        "6": 1,
+        "7": 1,
+        "8": 0
+      }
+    }
+  ]
+}

@@ -745,6 +745,22 @@ options:
   --reviewed REVIEWED   score with a completed blind review, preserving API grades
 ```
 
+## `torenia audit rankings`
+
+Compare review policies on saved rankings and judgments.
+
+```text
+usage: torenia audit rankings [-h] --input INPUT [--output OUTPUT] [--details]
+
+Compare three review policies offline on one batch of judged rankings.
+
+options:
+  -h, --help       show this help message and exit
+  --input INPUT    one JSON batch of rankings and judgments
+  --output OUTPUT  new JSON report (default: stdout)
+  --details        include question IDs and changed or missing passage IDs
+```
+
 ## `torenia score`
 
 Metrics of the stop decision.

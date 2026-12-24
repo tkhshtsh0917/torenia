@@ -6,7 +6,8 @@ The published v0.1.0 stop model and its download commands stay available in the 
 
 Use this model after a search. Given one question and one passage, the relevance prompt asks whether the passage
 explicitly answers any part of the question. Score every candidate independently and sort within the question.
-Keep each ID so a reviewer can inspect the original evidence.
+Keep each ID so a reviewer can inspect the original evidence. With judgments for the entire candidate pool,
+[audit a review budget](ranking-audit.md) to see which questions lose relevant passages.
 
 ## Try two passages
 
