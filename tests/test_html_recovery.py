@@ -132,3 +132,10 @@ def test_supplement_keeps_originals_and_deduplicates_by_evidence() -> None:
 def test_editable_main_is_not_a_static_article(field: str) -> None:
     result = extract(f"<form><main><p>連絡先</p><label>入力</label>{field}</main></form>")
     assert not result.blocks and "editable" in result.observations
+
+
+@pytest.mark.parametrize("field", ['<input name="email">', "<textarea></textarea>", "<select></select>"])
+def test_labels_wrapping_form_fields_prevent_recovery(field: str) -> None:
+    html = f"<form><main><p>お問い合わせ</p><label>入力{field}</label></main></form>"
+    result = extract(html)
+    assert result.method == "empty" and "editable" in result.observations

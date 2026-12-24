@@ -42,6 +42,16 @@ class _RecoveryReader(_ContentReader):
         self.observations: set[str] = set()
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        # Labels hide their text but can wrap the input itself.
+        a = {k: (v or "").strip() for k, v in attrs}
+        editable = tag in {"textarea", "select"} or (tag == "input" and a.get("type", "").lower() != "hidden")
+        if (
+            self.active
+            and self.skip in {"", "label"}
+            and (editable or a.get("contenteditable", "false").lower() != "false")
+        ):
+            self.invalid = True
+            self.observations.add("editable")
         if self.skip:
             super().handle_starttag(tag, attrs)
             return
@@ -49,15 +59,8 @@ class _RecoveryReader(_ContentReader):
             self.observations.add(tag)
         if tag == "table" and self.layout:
             self.observations.add("nested_table")
-        a = {k: (v or "").strip() for k, v in attrs}
         classes = f"{a.get('class', '')} {a.get('id', '')}".lower()
         wrapper = self.method == "form_main" and tag == "form"
-        # A page-wide form can contain a static article. An editable main may
-        # instead be a contact or subscription form, including its instructions.
-        editable = tag in {"textarea", "select"} or (tag == "input" and a.get("type", "").lower() != "hidden")
-        if self.active and (editable or a.get("contenteditable", "false").lower() != "false"):
-            self.invalid = True
-            self.observations.add("editable")
         if (
             tag in _CONTROLS
             or (tag in _SKIP and not wrapper)
