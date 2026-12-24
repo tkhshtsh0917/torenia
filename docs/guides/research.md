@@ -455,44 +455,10 @@ def review_pair(needs, search, predict):
     return result, [lookup[uid] for uid in result["selected"]]
 ```
 
-
 ### Recover empty static pages
 
-The optional `torenia.evaluation.html_recovery` helper accepts HTML you
-already have. It keeps a nonempty `focused.extract_content` result intact.
-On an empty result it checks for a page-wide form enclosing a single
-`main`, then for paragraphs of at least 40 characters in nested layout
-table cells. It skips editable forms and does not infer headers across
-nested tables.
-
-```python
-from torenia.evaluation import focused, html_recovery
-from torenia.evaluation.retrieval import Page
-
-
-def inspect_page(url, digest, html, query):
-    result = html_recovery.extract(html)
-    page = Page(url, digest, result.blocks)
-    return page, result.method, result.observations, focused.shortlist(page, query)
-
-
-def fill_pool(needs, original_hits, expanded_pages):
-    extra = focused.retrieve(needs, expanded_pages.__getitem__)
-    return html_recovery.supplement(original_hits, extra)
-```
-
-Keep the method (`standard`, `form_main`, `layout_prose` or `empty`) with
-the source hash, block index and line. When extraction stays empty,
-`observations` can report `form`, `script`, `nested_table`, `editable`
-or `rejected_structure`. These are clues about the markup. An empty
-shortlist on a nonempty page means no block passed the query filter.
-Record download failures separately. The helper performs no network
-requests, PDF parsing, JavaScript execution or CSS rendering.
-
-Use the same queries and frozen search results for both passes.
-`expanded_pages` maps each query to a sequence of pages. The returned
-pool keeps the original hits in order and appends distinct evidence up
-to the five-hit limit. A new passage can still displace an earlier one
-in the final two selections. Review the source context and recheck the
-selected evidence when the pool changes. The earlier 88-question
-evaluation used the standard path.
+The [v0.5.0 HTML recovery preview](html-recovery.md) retries empty
+extractions and fills unused candidate slots. It keeps nonempty standard
+results intact. The guide includes an offline example, the diagnostic
+fields and a [44-question evaluation](html-recovery.md#evaluation) that
+separates page retrieval from passage extraction.

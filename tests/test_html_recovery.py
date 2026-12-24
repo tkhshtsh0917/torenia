@@ -1,4 +1,6 @@
+import runpy
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -139,3 +141,13 @@ def test_labels_wrapping_form_fields_prevent_recovery(field: str) -> None:
     html = f"<form><main><p>お問い合わせ</p><label>入力{field}</label></main></form>"
     result = extract(html)
     assert result.method == "empty" and "editable" in result.observations
+
+
+def test_local_example_recovers_the_second_library() -> None:
+    demo = runpy.run_path(str(Path(__file__).parents[1] / "examples/recover_passages.py"))
+    result = demo["recover_passages"]()
+    assert (result["before"], result["after"]) == (1, 2)
+    assert [(p["method"], p["line"], p["text"]) for p in result["passages"]] == [
+        ("standard", 1, "青谷図書館は1987年に開館した。"),
+        ("form_main", 2, "白浜図書館は1997年に開館した。"),
+    ]

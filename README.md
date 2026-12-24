@@ -3,7 +3,7 @@
 torenia helps reviewers find evidence in Japanese search results. Rank passages, select up to two
 passages for two explicit requirements, or prioritize claims for checking against a cited source.
 
-**Use the v0.4.1 code with the v0.3.0 model.** The [selection helper](docs/guides/selection.md)
+**Use the v0.5.0 code with the v0.3.0 model.** The [selection helper](docs/guides/selection.md)
 uses the existing relevance prompt. If you have the v0.2.0 relevance files or v0.3.0 files, keep them
 and update the code. No new weights or Hugging Face revision are required.
 
@@ -14,6 +14,21 @@ Keep separate directories and check the digest before starting either server. St
 | --- | --- | --- | --- |
 | Rank, select and review · v0.3.0 weights | [torenia-4B](https://huggingface.co/tkhshtsh0917/torenia-4B/tree/v0.3.0) | [Q8_0 recommended](https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF/tree/v0.3.0) | [Ranking](docs/guides/relevance.md) · [Selection](docs/guides/selection.md) · [Claim review](docs/guides/review.md) |
 | Decide whether to stop searching · v0.1.0 | [torenia-4B](https://huggingface.co/tkhshtsh0917/torenia-4B/tree/19092b78bdeb9eefab055e9299c4afcca84ee799) | [Stop model GGUF](https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF/tree/d4cd8e66e0bec4270e2517388f24dc14d1a7a435) | [Serve the stop model](docs/guides/serve.md) |
+
+## Recover missing passages from saved HTML
+
+The [v0.5.0 preview](docs/guides/html-recovery.md) retries pages that yield no passages
+and fills unused candidate slots. Existing extraction and selection calls keep their defaults.
+Try it locally on two fictional library pages without a model or a server.
+
+```bash
+uv run --locked python examples/recover_passages.py
+```
+
+The example keeps the first library’s opening year and recovers the second from a page-wide form.
+In a [44-question development replay](docs/guides/html-recovery.md#evaluation) with one search per
+requirement, recovery increased coverage of both requirements from 20 to 21 questions on the original
+HTML and from 23 to 25 on an expanded collection. The helper only processes HTML you supply.
 
 ## Rank Japanese passages with v0.3.0
 
@@ -57,7 +72,7 @@ uv run --locked python examples/select_passages.py --server http://127.0.0.1:810
 In this example, `leaders` and `selected` are both `["blue", "white"]`. The result also includes both
 scores for every distinct passage. A passage can lead a column even when the answer is missing.
 
-In a [check on 88 new questions](docs/guides/selection.md#evaluation), AI reviewers found support
+In a [separate v0.4.0 check on 88 questions](docs/guides/selection.md#evaluation), AI reviewers found support
 for both requirements in **37 of 88** selections, compared with **25 of 88** for the first two candidates
 from the same pools. Scoring the whole question gave 36, as did using the base model per requirement.
 These counts measure evidence in the displayed passages. Final answer quality was outside the study.

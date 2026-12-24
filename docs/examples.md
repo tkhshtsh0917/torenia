@@ -3,6 +3,12 @@
 The scripts in [`examples/`](https://github.com/tkhshtsh0917/torenia/tree/main/examples) are short and
 complete; each says in its first lines what it shows and how to run it.
 
+## Recover passages from saved HTML
+
+Run `uv run --locked python examples/recover_passages.py` for a
+[local example](guides/html-recovery.md#try-two-library-pages) that recovers a missing
+passage from a page-wide form. It uses two fictional pages and needs no model.
+
 ## Rank retrieved passages
 
 With the v0.3.0 relevance model, [rank passages for review](guides/relevance.md) with
