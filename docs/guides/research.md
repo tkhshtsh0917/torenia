@@ -367,3 +367,47 @@ can establish support. A live journal incurs charges and sends data to the
 provider, including excerpts when using the screening callback. Use public,
 reviewed data and budget for each journal. Keep independent evaluation
 votes separate from any check used while searching.
+
+## Compare two explicit requirements on saved pages
+
+The experimental Python helpers below accept a caller-supplied search
+function. They are separate from the CLI search loop. This example uses
+only in-memory HTML.
+
+```python
+from hashlib import sha256
+
+from torenia.evaluation.passages import extract
+from torenia.evaluation.retrieval import Page, retrieve
+
+html = """<title>資料館</title><h2>概要</h2>
+<table><tr><th>開館年</th><td>1998年</td></tr>
+<tr><th>面積</th><td>380 m<sup>2</sup></td></tr></table>"""
+page = Page("https://example.org/museum", sha256(html.encode()).hexdigest(), extract(html))
+needs = ["資料館の開館年", "資料館の面積"]
+pool = retrieve(needs, lambda query: [page])
+print([hit.block.text for hit in pool])
+```
+
+For each query the helper takes up to three pages in the order supplied
+and proposes one passage per page by character overlap and row labels.
+It alternates the lists, skips repeated host/title/text triples and keeps
+up to five. If both lists are full, the first query has priority for the
+last slot. Balance query order across a comparison. Keep empty pools in
+the denominator. Each hit retains its page digest, block index, line,
+query and page rank. Store the original bytes and retrieval metadata
+separately. Only the host, heading and passage enter the model input.
+
+Use the first two hits as a baseline. For a fixed pool, call
+`select(pool, needs, predict)` from `torenia.evaluation.retrieval` with a
+callback returning one relevance probability per record. The result
+contains zero-based positions and the full score matrix. One whole
+question in place of the two needs gives a pooled ranking. The
+`subquery=True` option tests an experimental individual-answerability
+prompt. It has no stopping rule.
+
+Extraction covers static paragraphs, headings, ordinary table headers,
+image alternative text and numeric superscripts or subscripts. It can miss
+context, nested tables, merged data cells, long rows and script-rendered
+content. Check column bindings and units against the original page before
+relying on a selection. A high score does not establish support.
