@@ -26,9 +26,12 @@ uv run --locked python examples/recover_passages.py
 ```
 
 The example keeps the first library’s opening year and recovers the second from a page-wide form.
-In a [44-question development replay](docs/guides/html-recovery.md#evaluation) with one search per
-requirement, recovery increased coverage of both requirements from 20 to 21 questions on the original
-HTML and from 23 to 25 on an expanded collection. The helper only processes HTML you supply.
+In a [replay of 44 Japanese development questions](docs/guides/html-recovery.md#evaluation),
+AI reviewers judged whether the displayed passages covered both requirements. With one search
+per requirement, recovery raised coverage from 20 to 21 questions on the original HTML and
+from 23 to 25 on an expanded collection. The same question improved on both collections.
+With 55 searches, the number of fully covered questions stayed the same on each collection.
+The helper only processes HTML you supply.
 
 ## Rank Japanese passages with v0.3.0
 
