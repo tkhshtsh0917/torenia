@@ -414,6 +414,11 @@ relying on a selection. A high score does not establish support.
 
 ### Try a field-aware shortlist
 
+As of v0.4.1, a class or ID such as `vector-toc-available` on `<html>` or `<body>`
+no longer causes the extractor to skip the whole page. It still filters nested tables
+of contents and explicit navigation roles. If you cached empty results, run
+`extract_content` again on the original HTML and rebuild the candidate pools.
+
 `torenia.evaluation.focused` provides a separate experimental path.
 Use `extract_content(html)` in place of `extract(html)` when constructing a
 `Page`. It filters common navigation landmarks and keeps the date on an

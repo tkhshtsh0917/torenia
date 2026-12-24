@@ -3,7 +3,7 @@
 torenia helps reviewers find evidence in Japanese search results. Rank passages, select up to two
 passages for two explicit requirements, or prioritize claims for checking against a cited source.
 
-**Use the v0.4.0 code with the v0.3.0 model.** The new [selection helper](docs/guides/selection.md)
+**Use the v0.4.1 code with the v0.3.0 model.** The [selection helper](docs/guides/selection.md)
 uses the existing relevance prompt. If you have the v0.2.0 relevance files or v0.3.0 files, keep them
 and update the code. No new weights or Hugging Face revision are required.
 

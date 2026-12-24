@@ -5,7 +5,7 @@ For example, the question may ask when two libraries opened. Even two relevant p
 can both describe the same library. Give each library its own question so the reviewer
 can see which passage ranked first for each.
 
-**Code v0.4.0 · model revision v0.3.0.** Keep existing v0.2.0 relevance or v0.3.0
+**Code v0.4.1 · model revision v0.3.0.** Keep existing v0.2.0 relevance or v0.3.0
 weights. For a new installation, follow [the server setup](relevance.md#try-two-passages)
 and select `--revision v0.3.0` explicitly. The default Hugging Face revision serves the
 older [stop model](serve.md), which uses a different prompt and context length.
@@ -100,6 +100,10 @@ even when it contains no answer. Check both facts in the original sources and
 keep searching when evidence is missing. Never use these scores as a stopping threshold.
 
 ## Evaluation
+
+These results use the v0.4.0 extractor. Version 0.4.1 [fixes an HTML extraction issue](research.md#try-a-field-aware-shortlist)
+that could leave a page empty. Rebuilding the candidate pools from the same HTML can now
+produce different passages. Selection from a fixed pool is unchanged.
 
 In a December 2026 check on 88 new Japanese questions, each method displayed
 at most two passages to review. A question counted as covered when the displayed passages

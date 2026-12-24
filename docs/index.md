@@ -10,7 +10,7 @@ hide:
 
 Rank Japanese passages, select evidence for two requirements and review claims with one 4B model.
 
-[Select passages · v0.4.0](guides/selection.md){ .md-button .md-button--primary }
+[Select passages · v0.4.1](guides/selection.md){ .md-button .md-button--primary }
 [Rank passages](guides/relevance.md){ .md-button }
 [Review claims · preview](guides/review.md){ .md-button }
 [Serve the stop model · v0.1.0](guides/serve.md){ .md-button }
@@ -18,7 +18,7 @@ Rank Japanese passages, select evidence for two requirements and review claims w
 
 </div>
 
-**Code v0.4.0 uses model revision v0.3.0.** Keep your existing v0.2.0 relevance or v0.3.0 files.
+**Code v0.4.1 uses model revision v0.3.0.** Keep your existing v0.2.0 relevance or v0.3.0 files.
 [Choose up to two passages](guides/selection.md) for two questions or [rank retrieved passages](guides/relevance.md) for a single Japanese question. The model looks for a
 partial answer in each passage. Review the highest ranks first and audit low ranks for missed evidence.
 

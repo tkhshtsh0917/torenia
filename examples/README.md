@@ -11,7 +11,7 @@ Each script says in its first lines what it shows and how to run it. The [exampl
 | [`search_loop.py`](search_loop.py) | the decision inside a search loop: search, add the result, ask, stop or go on | a llama-server, or an export and the `model` group |
 | [`decide_with_transformers.py`](decide_with_transformers.py) | the same decision from a Transformers export, without llama.cpp, and the prompt the model reads | an export and the `model` group |
 
-Use the v0.4.0 checkout with one v0.3.0 relevance service for all three examples.
+Use the v0.4.1 checkout with one v0.3.0 relevance service for all three examples.
 
 ```bash
 uv run --locked python examples/select_passages.py --server http://127.0.0.1:8100
