@@ -147,7 +147,7 @@ score used in some research experiments has a different prompt and readout.
 
 ## Select evidence for two requirements
 
-With the v0.5.0 code, use [the selection helper](selection.md) to reserve a place for each
+With the v0.6.0 code, use [the selection helper](selection.md) to reserve a place for each
 requirement's highest-ranked passage. Supply the two questions and the candidate passages.
 The helper reuses the same server and weights. See the [evaluation](selection.md#evaluation)
 for the effect of selecting two passages from a fixed pool.

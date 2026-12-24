@@ -5,7 +5,7 @@ For example, the question may ask when two libraries opened. Even two relevant p
 can both describe the same library. Give each library its own question so the reviewer
 can see which passage ranked first for each.
 
-**Code v0.5.0 · model revision v0.3.0.** Keep existing v0.2.0 relevance or v0.3.0
+**Code v0.6.0 · model revision v0.3.0.** Keep existing v0.2.0 relevance or v0.3.0
 weights. For a new installation, follow [the server setup](relevance.md#try-two-passages)
 and select `--revision v0.3.0` explicitly. The default Hugging Face revision serves the
 older [stop model](serve.md), which uses a different prompt and context length.

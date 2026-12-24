@@ -3,9 +3,22 @@
 torenia helps reviewers find evidence in Japanese search results. Rank passages, select up to two
 passages for two explicit requirements, or prioritize claims for checking against a cited source.
 
-**Use the v0.5.0 code with the v0.3.0 model.** The [selection helper](docs/guides/selection.md)
-uses the existing relevance prompt. If you have the v0.2.0 relevance files or v0.3.0 files, keep them
-and update the code. No new weights or Hugging Face revision are required.
+**New in v0.6.0** · [Audit a review budget](docs/guides/ranking-audit.md) using saved rankings
+and judgments. Compare three ways to spend the same number of reviews and see which questions
+lose evidence. Try the fictional example from this checkout with Python 3.11 or later.
+No model, API key or server is needed.
+
+```bash
+uv run --locked torenia audit rankings --input examples/judged_rankings.json --details
+```
+
+Two policies each find five relevant passages. Only one of them misses every hit for
+the question about opening hours. In a [Japanese product search replay](docs/guides/ranking-audit.md#evaluation),
+one policy found 407 more matches overall but fewer matches for 266 of 836 queries.
+The audit reports these trade-offs and leaves allocation decisions to the reviewer.
+
+**For ranking, selection and claim review, keep the v0.3.0 model.** Existing v0.2.0
+relevance files also work. This release changes the code and documentation only.
 
 **Select the revision explicitly.** The original stop model uses the same repository names and Q8_0 filename.
 Keep separate directories and check the digest before starting either server. Stop if a check fails.
@@ -17,7 +30,7 @@ Keep separate directories and check the digest before starting either server. St
 
 ## Recover missing passages from saved HTML
 
-The [v0.5.0 preview](docs/guides/html-recovery.md) retries pages that yield no passages
+The [HTML recovery preview introduced in v0.5.0](docs/guides/html-recovery.md) retries pages that yield no passages
 and fills unused candidate slots. Existing extraction and selection calls keep their defaults.
 Try it locally on two fictional library pages without a model or a server.
 
@@ -62,16 +75,6 @@ On 738 questions with both positive and negative judgments from Japanese MIRACL 
 passages with **0.8324 MAP**. The same decision interface on the base model scored 0.7674. Reviewing the top half
 per question would miss 175 of 1,594 positive passages. These results concern reranking a judged pool.
 See the [evaluation and limits](docs/guides/relevance.md#evidence-for-this-use) before applying them elsewhere.
-
-## Audit a review budget
-
-With saved rankings and judgments, compare three ways to spend the same number of reviews.
-The [offline audit](docs/guides/ranking-audit.md) shows how many relevant passages each policy
-would find and which questions would lose evidence. Try it on fictional data without a model.
-
-```bash
-uv run --locked torenia audit rankings --input examples/judged_rankings.json --details
-```
 
 ## Select passages for two requirements
 

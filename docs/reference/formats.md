@@ -6,6 +6,15 @@ inputs and the output, and counts). `synth instructions`, `synth evidence` and `
 `manifest.json` in their output directory, with the options of the run. No command overwrites a file, except `synth vocabulary`, which
 writes the sheet and the approval it is asked to write.
 
+## Review budgets (`torenia audit rankings`)
+
+One JSON object holds a batch of rankings and binary judgments. The
+[ranking audit guide](../guides/ranking-audit.md#bring-your-own-rankings) gives a complete input.
+The output schema is `torenia.review-audit.v1`. Check `status` before reading `policies`.
+An incomplete batch lists the number of missing judgments and sets `policies` to `null`.
+The [report fields](../guides/ranking-audit.md#read-the-report) distinguish losses of individual
+passages from questions that lose their last hit.
+
 ## Rows (`torenia synth accept`, `torenia synth shape`)
 
 One accepted state of a setting, schema `torenia-row-v1`:

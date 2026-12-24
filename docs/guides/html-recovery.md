@@ -1,6 +1,6 @@
 # Recover passages from static HTML
 
-**Preview in v0.5.0.** Use this when a saved HTML page contains an answer
+**Preview introduced in v0.5.0.** Use this when a saved HTML page contains an answer
 but the [standard extractor](research.md#try-a-field-aware-shortlist) returns
 no passages. You can also fill unused places in a five-passage candidate
 pool while preserving the original candidates.
@@ -12,7 +12,7 @@ their current behavior.
 
 ## Try two library pages
 
-From the v0.5.0 checkout, run the [offline example](https://github.com/tkhshtsh0917/torenia/blob/main/examples/recover_passages.py).
+From the v0.6.0 checkout, run the [offline example](https://github.com/tkhshtsh0917/torenia/blob/main/examples/recover_passages.py).
 
 ```bash
 uv run --locked python examples/recover_passages.py

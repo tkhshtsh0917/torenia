@@ -204,3 +204,18 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as error:
         main(args)
     assert error.value.code == 2 and json.loads(output.read_bytes()) == audit(batch, details=True)
+
+
+def test_mixed_pool_counts_reviews_and_keeps_private_fields_out_of_summary() -> None:
+    batch = demo()
+    row = batch["questions"][0]
+    row["judgments"] = {uid: 0 for uid in row["judgments"]}
+    result = audit(batch)
+    assert result["schema"] == "torenia.review-audit.v1" and result["status"] == "complete"
+    assert result["positive_questions"] == 2
+    assert "instruction" not in result and row["question_id"] not in json.dumps(result)
+    equal, score, confirmed = (result["policies"][key] for key in ("equal", "score", "confirmed"))
+    assert equal["reviews_without_positives"] == confirmed["reviews_without_positives"] == 4
+    assert score["reviews_without_positives"] == 2
+    assert score["worse_rate"] == 0.5 and score["zero"] == 1
+    assert confirmed["zero"] == 0 and confirmed["macro_recall"] == pytest.approx(0.625)

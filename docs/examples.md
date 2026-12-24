@@ -3,6 +3,12 @@
 The scripts in [`examples/`](https://github.com/tkhshtsh0917/torenia/tree/main/examples) are short and
 complete; each says in its first lines what it shows and how to run it.
 
+## Audit saved rankings
+
+From the checkout, run `uv run --locked torenia audit rankings --input examples/judged_rankings.json --details`.
+The [audit guide](guides/ranking-audit.md) explains why two policies that both find five passages
+can leave different questions without evidence.
+
 ## Recover passages from saved HTML
 
 Run `uv run --locked python examples/recover_passages.py` for a

@@ -18,8 +18,12 @@ Rank Japanese passages, select evidence for two requirements and review claims w
 
 </div>
 
-**New in v0.5.0** · [Recover passages from saved HTML](guides/html-recovery.md)
-when the standard extractor returns nothing. Try the preview locally without a model.
+**New in v0.6.0** · [Audit a review budget](guides/ranking-audit.md) to see which
+questions gain or lose evidence when you redistribute reviews. Try the offline example
+with saved scores and judgments. No model or server is needed.
+
+[Recover passages from saved HTML](guides/html-recovery.md) when the standard
+extractor returns nothing. This preview remains opt-in.
 
 **For ranking, selection and review, use model revision v0.3.0.** Keep your existing v0.2.0 relevance or v0.3.0 files.
 [Choose up to two passages](guides/selection.md) for two questions or [rank retrieved passages](guides/relevance.md) for a single Japanese question. The model looks for a

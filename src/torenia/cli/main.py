@@ -67,7 +67,7 @@ def overview_parser() -> argparse.ArgumentParser:
     """The parser behind ``torenia --help``: the command list, without the commands' own options."""
     parser = argparse.ArgumentParser(
         prog="torenia",
-        description="A Japanese stop-or-search decision model for search agents: data, training and export.",
+        description="Japanese retrieval decisions, offline evaluation, training and export.",
         epilog="Run 'torenia <command> --help' for the options of a command.",
     )
     parser.add_argument("--version", action="version", version=f"torenia {installed_version()}")
