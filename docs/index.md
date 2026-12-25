@@ -18,9 +18,12 @@ Rank Japanese passages, select evidence for two requirements and review claims w
 
 </div>
 
-**New in v0.6.0** · [Audit a review budget](guides/ranking-audit.md) to see which
-questions gain or lose evidence when you redistribute reviews. Try the offline example
-with saved scores and judgments. No model or server is needed.
+**New in v0.7.0** · [Compare two rankings](guides/ranking-diff.md) with partial judgments.
+See which relevant passages entered or left the top results and whether a question
+lost its last hit. Try the offline example without a model or server.
+
+If you already have labels for every candidate, [audit a review budget](guides/ranking-audit.md)
+to see which questions gain or lose evidence when you redistribute reviews.
 
 [Recover passages from saved HTML](guides/html-recovery.md) when the standard
 extractor returns nothing. This preview remains opt-in.

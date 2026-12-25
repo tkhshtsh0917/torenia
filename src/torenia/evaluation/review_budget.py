@@ -59,7 +59,7 @@ def _scores(hits: Any) -> dict[str, float]:
         score, rank = hit["score"], hit["original_rank"]
         if type(rank) is not int:
             raise ValueError("original_rank must be an integer")
-        if type(score) not in (float, int) or not math.isfinite(score):
+        if type(score) is not int and (type(score) is not float or not math.isfinite(score)):
             raise ValueError("score must be a finite number")
         ordered.append((-score, rank, _id(hit["id"])))
     if sorted(rank for _, rank, _ in ordered) != list(range(1, len(hits) + 1)):

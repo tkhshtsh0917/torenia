@@ -67,6 +67,29 @@ def test_ties_input_order_and_unjudged_common_passages() -> None:
     assert compare(a, sample("bacd"), k=1)["delta"] == [-1, 1]
 
 
+def test_pending_review_resumes_without_repeating_judgments() -> None:
+    old, new = sample("abcdef"), sample("fbcdea")
+    labels: dict[str, int | None] = {}
+    sheet = {"scope": old.scope, "labels": labels}
+    for uid, label in [("a", 1), ("f", 0), ("b", 0), ("c", 1)]:
+        report = compare(old, new, k=5, judgments=sheet)
+        assert not report["complete"] and report["needed_ids"][0] == uid
+        labels[uid] = None
+        assert compare(old, new, k=5, judgments=sheet) == report
+        labels[uid] = label
+    final = compare(old, new, k=5, judgments=sheet)
+    assert final["complete"] and final["needed_ids"] == []
+    assert final["delta"] == [-1, -1] and final["new_zero"] == [0, 0]
+
+
+def test_finite_builtin_scores() -> None:
+    hits = [dict(original_rank=n, id=x, score=10**400 + n) for n, x in enumerate("abcd", 1)]
+    assert sample(hits=hits).order == tuple("dcba")
+    for invalid in (True, float("inf"), float("nan"), "0.4"):
+        with pytest.raises(ValueError, match="finite"):
+            sample(hits=[{**hits[0], "score": invalid}, *hits[1:]])
+
+
 def test_never_mix_snapshots_or_votes() -> None:
     a = sample()
     for field in ("version", "instruction", "question", "question_id"):

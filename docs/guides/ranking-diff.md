@@ -7,7 +7,7 @@ with Python 3.11 or later.
 
 ## Try a library question
 
-Run the fictional example from this checkout.
+Run the fictional example from the v0.7.0 checkout in a POSIX shell.
 
 ```bash
 PYTHONPATH=src python3 -BS examples/compare_rankings.py
@@ -31,7 +31,9 @@ Lost the last hit [1, 1] Lost IDs ['days']
 Save the exact inputs and **all** hits from each run of
 [relevance.rank](relevance.md). Create a snapshot from each run's own copy.
 The two rankings can use different score scales. Each hit has a string `id`,
-a finite `score` (larger ranks higher) and its 1-based `original_rank` in the input.
+a finite `score` (a Python `float` or `int`, higher is better) and its
+1-based `original_rank` in the input. For NumPy scores, convert to Python floats
+when ranking, for example with `lambda row: float(predict(row))`.
 A tie goes to the smaller original rank. The order of the hits list does not matter.
 
 ```python
@@ -40,14 +42,29 @@ from torenia.evaluation.ranking_diff import compare, snapshot
 # Each run supplies question_id, question, version, instruction, model_id, passages and hits.
 before = snapshot(**old_run)
 after = snapshot(**new_run)
-first = compare(before, after, k=5)
-sheet = {"scope": first["scope"], "labels": {}}
+sheet = {"scope": before.scope, "labels": {}}
 
-# Send only the question, rule and requested passages for independent review.
-for uid in first["needed_ids"]:
-    sheet["labels"][uid] = get_review(uid)
-report = compare(before, after, k=5, judgments=sheet)
+
+def review(sheet):
+    while True:
+        report = compare(before, after, k=5, judgments=sheet)
+        if report["complete"]:
+            return report
+        uid = report["needed_ids"][0]
+        label = get_review(uid)  # 0 or 1, or None if the answer is pending
+        if label is None:
+            return report
+        sheet["labels"][uid] = label
+
+
+report = review(sheet)
 ```
+
+Supply your own `get_review` function. Show reviewers the question, rule and
+requested passage. If `report["complete"]` is false, save the sheet and wait for
+the pending judgment. Once it arrives, store it under that ID in `sheet["labels"]`
+and call `review(sheet)` again. Keep the same two snapshots throughout.
+For a batch, you can request all current `needed_ids` together.
 
 - Give each passage a distinct string ID and include its `source`, `title` and
   `text`. Set `version` to your corpus revision, `instruction` to the relevance
@@ -100,8 +117,9 @@ in either top five. The last column assumes the entire old top five was already 
 | Pool and change | Union | Requested from scratch | Net hits | Lost last hit | Rescued | Extra if old judged |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Japanese NoMIRACL, 412 questions, Q8_0 to Q4_K_M | 2,190 | 288 | +8 | 2 | 0 | 130 |
-| Japanese ESCI, 836 queries, [Ruri 310M](https://huggingface.co/cl-nagoya/ruri-v3-reranker-310m/tree/bb46934ee9ed09f850b9fcff17501b3ef7ddb2b3) to Q8_0 | 5,967 | 3,819 | −5 | 18 | 19 | 1,787 |
+| Japanese ESCI, 836 queries, [Ruri v3 reranker 310M](https://huggingface.co/cl-nagoya/ruri-v3-reranker-310m/tree/bb46934ee9ed09f850b9fcff17501b3ef7ddb2b3) to Q8_0 | 5,967 | 3,819 | −5 | 18 | 19 | 1,787 |
 
+The archived scores and judgments are not bundled with the example.
 Both torenia quantizations use v0.3.0 weights. ESCI counts exact matches only.
 All changes matched the fully judged results. From scratch, the procedure used
 86.8% and 36.0% fewer judgments than reviewing the union. A manual set difference

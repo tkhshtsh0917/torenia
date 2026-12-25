@@ -3,22 +3,26 @@
 torenia helps reviewers find evidence in Japanese search results. Rank passages, select up to two
 passages for two explicit requirements, or prioritize claims for checking against a cited source.
 
-**New in v0.6.0** · [Audit a review budget](docs/guides/ranking-audit.md) using saved rankings
-and judgments. Compare three ways to spend the same number of reviews and see which questions
-lose evidence. Try the fictional example from this checkout with Python 3.11 or later.
-No model, API key or server is needed.
+**New in v0.7.0** · [Compare two rankings](docs/guides/ranking-diff.md) for the same
+question and passages. Did the new top five lose the last relevant result?
+The Python helper tells you which passages to judge next and when you can stop.
+Try it offline from this checkout with Python 3.11 or later. No model, API key or server is needed.
 
 ```bash
-uv run --locked torenia audit rankings --input examples/judged_rankings.json --details
+uv run --locked python examples/compare_rankings.py
 ```
 
-Two policies each find five relevant passages. Only one of them misses every hit for
-the question about opening hours. In a [Japanese product search replay](docs/guides/ranking-audit.md#evaluation),
-one policy found 407 more matches overall but fewer matches for 266 of 836 queries.
-The audit reports these trade-offs and leaves allocation decisions to the reviewer.
+In the example, two judgments establish that the top two lost one relevant passage.
+A third tells you whether any relevant passage remains. You can also correct or
+withdraw a judgment and recompute the comparison.
 
-Switching rankers? [Compare the top k](docs/guides/ranking-diff.md) with partial judgments.
-The Python helper identifies relevant passages that changed and tells you which IDs to check next.
+In [two replays of Japanese rankings](docs/guides/ranking-diff.md#evaluation),
+comparing the top five required 288 of 2,190 judgments on NoMIRACL and 3,819 of
+5,967 on ESCI. Savings depend on how much the top results overlap. The comparison
+measures changes in membership and cannot tell you which order is better within the top five.
+
+Already have judgments for every passage? [Audit a review budget](docs/guides/ranking-audit.md)
+to compare three ways to allocate the same number of reviews across questions.
 
 **For ranking, selection and claim review, keep the v0.3.0 model.** Existing v0.2.0
 relevance files also work. This release changes the code and documentation only.

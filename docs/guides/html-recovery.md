@@ -12,7 +12,7 @@ their current behavior.
 
 ## Try two library pages
 
-From the v0.6.0 checkout, run the [offline example](https://github.com/tkhshtsh0917/torenia/blob/main/examples/recover_passages.py).
+From the v0.7.0 checkout, run the [offline example](https://github.com/tkhshtsh0917/torenia/blob/main/examples/recover_passages.py).
 
 ```bash
 uv run --locked python examples/recover_passages.py

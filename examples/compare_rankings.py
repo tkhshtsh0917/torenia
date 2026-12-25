@@ -1,4 +1,4 @@
-"""Compare two saved rankings with partial judgments. No model or network required."""
+"""Compare two saved rankings with partial judgments. Run from the checkout with uv run --locked python examples/compare_rankings.py."""
 
 from torenia.evaluation.ranking_diff import Ranking, compare, snapshot
 from torenia.relevance import rank
