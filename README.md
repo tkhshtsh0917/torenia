@@ -17,6 +17,9 @@ the question about opening hours. In a [Japanese product search replay](docs/gui
 one policy found 407 more matches overall but fewer matches for 266 of 836 queries.
 The audit reports these trade-offs and leaves allocation decisions to the reviewer.
 
+Switching rankers? [Compare the top k](docs/guides/ranking-diff.md) with partial judgments.
+The Python helper identifies relevant passages that changed and tells you which IDs to check next.
+
 **For ranking, selection and claim review, keep the v0.3.0 model.** Existing v0.2.0
 relevance files also work. This release changes the code and documentation only.
 

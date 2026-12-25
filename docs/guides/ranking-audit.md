@@ -5,6 +5,8 @@ Compare three policies on **one fixed batch** with judgments for every candidate
 The audit runs locally with the Python standard library. It reads saved scores and labels.
 It makes no calls to a model and issues no live review assignments.
 
+To check a ranker change with incomplete labels, [compare two rankings](ranking-diff.md).
+
 ## Try a batch
 
 From the v0.6.0 checkout, run the fictional example. With Python 3.11 or later and

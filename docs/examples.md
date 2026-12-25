@@ -3,6 +3,11 @@
 The scripts in [`examples/`](https://github.com/tkhshtsh0917/torenia/tree/main/examples) are short and
 complete; each says in its first lines what it shows and how to run it.
 
+## Compare two rankings
+
+Run `PYTHONPATH=src python3 -BS examples/compare_rankings.py` to see how
+[partial judgments](guides/ranking-diff.md) can establish a loss before every passage is labeled.
+
 ## Audit saved rankings
 
 From the checkout, run `uv run --locked torenia audit rankings --input examples/judged_rankings.json --details`.

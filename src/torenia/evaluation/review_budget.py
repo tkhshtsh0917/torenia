@@ -6,6 +6,7 @@ import argparse
 import json
 import math
 from collections import Counter
+from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -49,10 +50,7 @@ def _label(value: Any) -> int | None:
     return value
 
 
-def _question(row: Any) -> _Question:
-    obj = _object(row, "question_id hits judgments", "corrections")
-    key = _id(obj["question_id"])
-    hits = obj["hits"]
+def _scores(hits: Any) -> dict[str, float]:
     if not isinstance(hits, list) or not hits:
         raise ValueError("expected a nonempty list of hits")
     ordered = []
@@ -69,10 +67,21 @@ def _question(row: Any) -> _Question:
     scores = {uid: -neg for neg, _, uid in sorted(ordered)}
     if len(scores) != len(hits):
         raise ValueError("duplicate passage ID")
-    judgments = obj["judgments"]
-    if not isinstance(judgments, dict) or not judgments.keys() <= scores.keys():
+    return scores
+
+
+def _labels(judgments: Any, ids: Collection[str]) -> dict[str, int | None]:
+    if not isinstance(judgments, dict) or not judgments.keys() <= set(ids):
         raise ValueError("expected judgments keyed by passage IDs from this question")
-    labels = {uid: _label(judgments.get(uid)) for uid in scores}
+    return {uid: _label(judgments.get(uid)) for uid in ids}
+
+
+def _question(row: Any) -> _Question:
+    obj = _object(row, "question_id hits judgments", "corrections")
+    key = _id(obj["question_id"])
+    hits = obj["hits"]
+    scores = _scores(hits)
+    labels = _labels(obj["judgments"], scores)
     edits = obj.get("corrections", [])
     if not isinstance(edits, list):
         raise ValueError("corrections must be a list")
