@@ -482,7 +482,7 @@ calls. A normal live run still has its normal costs.
 
 A stable hash of the question ID selects about 10 percent before branching. Use 100 for
 a small pilot. Preserve IDs, sample rate, questions and configuration across retries.
-Reusing an ID with changed data fails. The first decision, score, kept indices and raw
+Changing a saved snapshot under the same ID fails. The first decision, score, kept indices and raw
 first-round results are recorded before the loop acts on the decision in live runs.
 Offline replay writes each snapshot only after matching that question's saved trace. Failed initial
 searches or decisions may leave no snapshot. Reconcile IDs against the input list.
@@ -490,7 +490,11 @@ For an application with a growing question stream, call
 `torenia.evaluation.research.pairs.capture(folder, percent, study, item, first)`
 on every initial decision. Pass a fixed JSON study configuration, a unique string
 `item["id"]`, `item["question"]` and a first step with `documents`, `keep`, `stop` and optional
-`p`. Use a new folder for changes. The storage needs a private filesystem supporting hard links.
+`p`. Both ID and question must be nonblank strings. Pass a boolean stop decision
+and a probability from 0 to 1 or null. The kept indices must be unique one-based
+integers in the initial pool, after deduplication by source, title and text.
+Use a new folder for changes. The storage needs a private filesystem supporting hard links.
+Use the full `--policy` spelling in scripts. The older `--p` abbreviation still works.
 
 ### Run the comparison separately
 
@@ -529,7 +533,12 @@ The example prints the engine ID first. Keep it with the study. The ID covers th
 document set, script and resolved executable path and contents. Pin shared libraries and
 the rest of the environment separately. Timeouts and invalid drafts count as missing.
 A failing executable stops the example. Check the context limit if failures recur.
-Successful steps are cached. Raise `MissingObservation(role)` for an unavailable step.
+Successful steps are cached with a checksum tied to the engine. Restore the whole
+study from one backup. If a step fails verification, restore the matching backup
+or start a new study. Do not mix files from different engines. Pre-release steps
+without an engine-bound checksum cannot be resumed. Existing v0.7.0 research
+journals can be replayed to create fresh snapshots.
+Raise `MissingObservation(role)` for an unavailable step.
 Retry with the same configuration. An optional cache-only probe is
 `python -m torenia.evaluation.research.pairs "$pairs"` (engine `journal-v1`).
 It reads the original journal without making requests. Exact hits can be rare and
@@ -542,13 +551,22 @@ Each contains an opaque token, question, answer and cited summaries. Tokens use 
 private key per study folder and engine. Keep the engine metadata private and intact.
 Back up the folder securely. If engine.json is lost, restore it before resuming.
 The content can identify people and sources or suggest which answer came later.
-These packets are not anonymized. Identical drafts
-with identical citations within a question share a judgment. Give reviewers independent
-references and original sources where needed. Ask for one JSON line per token, for example
+These packets are not anonymized. Before collecting answers, use the same source
+and title conventions in both rounds. Avoid titles that identify a retrieval step.
+Inspect the packets for clues before claiming a blind review. Keep the source
+identity available for verification. Identical drafts with identical citations
+within a question share a judgment.
+
+Decide in advance whether reviewers will check excerpts or every cited original.
+Give them independent references. Report these two standards separately. If an
+original is required but unavailable, leave that review missing. Ask for one
+JSON line per token with each field present only once. For example, submit
 `{"token":"…","grade":"complete"}`. Use `complete` for correct and supported, `citation`
 for correct with inadequate support, `wrong` for incorrect or incomplete content, and
 `hold` when the reader declines to answer. If the reviewer cannot judge, omit the
-vote. Resolve disagreements before joining. When retrying incomplete work, use
+vote. The join rejects duplicate tokens and `complete` votes on drafts with no
+citations. The example also rejects duplicate JSON fields. Reviewers still need
+to check what the cited material supports. Resolve disagreements before joining. When retrying incomplete work, use
 the latest review file and carry over votes only for matching tokens.
 
 ```bash
@@ -561,7 +579,10 @@ other transitions. Null delta means incomplete observation or review. Null added
 means no pair, zero means no new evidence after deduplication. A new passage need not
 be a new source. Inspect changing claims and citations before attributing an effect.
 Report completion, missingness, gains and losses separately by initial stop decision.
-Compare against simple rules at the same budget on unseen questions.
+Compare against simple rules at the same budget on unseen questions. To isolate
+the benefit of new evidence, add a control that rechecks the original material
+using the same review instructions as the follow-up. Use a separate engine ID
+when changing the reader prompt. Identical requests within an engine reuse a draft.
 
 ### What the pilot measured
 
@@ -571,12 +592,23 @@ answered twice, first with the original summaries and then with two more excerpt
 retrieved by character overlap from 461 archived pages. This used a custom worker.
 The example above uses a simpler retrieval rule.
 
-| Fully supported answers | Initial | With more evidence | Gained | Lost |
-| --- | ---: | ---: | ---: | ---: |
-| 88 paired questions | 57 | 57 | 2 | 2 |
+A single AI reviewer checked correctness and support against saved references
+and the supplied summaries or excerpts. The table counts answers that passed
+both checks. Gains and losses count questions that changed status.
 
-Both gains involved clues already present in the initial summaries. A single AI reviewer
-used saved references and citations. The questions were known, page availability
-depended on prior retrieval, and there was no independent adjudication. This checks the
-evaluation workflow. It does not establish a better stopping rule or a gain from live
-search. The private questions, pages and judgments are excluded from the release.
+| Initial decision in the pilot | Questions | Initial | With more evidence | Gained | Lost |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Stop | 62 | 48 | 48 | 1 | 1 |
+| Continue | 26 | 9 | 9 | 1 | 1 |
+| Total | 88 | 57 | 57 | 2 | 2 |
+
+The pilot used a 0.5 score threshold to group questions. Both gains involved
+clues already present in the initial summaries. Original pages were not checked
+systematically. For the same four of the 57 passing answers in each round,
+no cited page had retrievable text in the archive.
+
+Titles could reveal the later answer in 31 of 147 review packets, including both
+gains. The questions were known, page availability depended on prior retrieval,
+and there was no independent adjudication. This pilot checks the evaluation
+workflow. It does not establish a better stopping rule or a gain from live search.
+The private questions, pages and judgments are excluded from the release.
