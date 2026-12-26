@@ -162,3 +162,127 @@ def test_missing_review_key(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="restore"):
         collect(folder, "test", worker)
     assert not metadata.exists()
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"id": 0},
+        {"id": " "},
+        {"question": None},
+        {"question": ""},
+        {"stop": "false"},
+        {"stop": 1},
+        {"p": True},
+        {"p": 12},
+        {"p": -0.1},
+        {"p": float("nan")},
+        {"p": "0.5"},
+        {"keep": [0]},
+        {"keep": [2]},
+        {"keep": [1, 1]},
+        {"keep": [True]},
+        {"keep": [[1]]},
+        {"documents": [{}]},
+        {"documents": None},
+    ],
+)
+def test_invalid_snapshot(tmp_path: Path, change: Json) -> None:
+    item = dict(id="q", question="Q")
+    first = dict(stop=False, keep=[1], documents=[doc(1), doc(1)])
+    folder = tmp_path / "study"
+    with pytest.raises(ValueError):
+        capture(folder, 100, {}, item | change, first | change)
+    assert not folder.exists()
+
+
+def test_step_restore_across_engines(tmp_path: Path) -> None:
+    from torenia.evaluation.research.journal import key
+
+    folder = tmp_path / "study"
+    save(folder)
+    collect(folder, "a", worker)
+    a, b = (folder / key(["pairs-v1", name]) for name in ("a", "b"))
+
+    def unavailable(role: str, data: Json) -> Json:
+        raise MissingObservation(role)
+
+    assert collect(folder, "b", unavailable)["missing_answer"] == 1
+    for step in a.glob("*.step.json"):
+        (b / step.name).write_bytes(step.read_bytes())
+    with pytest.raises(ValueError, match="incompatible engine"):
+        collect(folder, "b", worker)
+    assert not packets(folder, "b")
+    assert len(packets(folder, "a")) == 2
+
+
+def test_uncited_grade(tmp_path: Path) -> None:
+    folder = tmp_path / "study"
+    save(folder)
+
+    def uncited(role: str, data: Json) -> Json:
+        result = worker(role, data)
+        if role == "answer" and result["answer"] == "A3":
+            result["citations"] = []
+        return result
+
+    collect(folder, "v", uncited)
+    tokens = {p["answer"]: p["token"] for p in packets(folder, "v")}
+    first = dict(token=tokens["A2"], grade="wrong")
+
+    def vote(grade: str) -> Json:
+        return dict(token=tokens["A3"], grade=grade)
+
+    with pytest.raises(ValueError, match="requires at least one citation"):
+        outcomes(folder, "v", [first, vote("complete")])
+    for grade in ("wrong", "hold", "citation"):
+        assert outcomes(folder, "v", [first, vote(grade)])[0]["delta"] == 0
+    assert outcomes(folder, "v", [first])[0]["delta"] is None
+
+
+@pytest.mark.parametrize("field", ["grade", "token"])
+def test_duplicate_grade_field(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, field: str) -> None:
+    import runpy
+    import sys
+
+    folder = tmp_path / "study"
+    save(folder)
+    collect(folder, "v", worker)
+    token = packets(folder, "v")[0]["token"]
+    grades = tmp_path / "votes.jsonl"
+    grades.write_text('{"' + field + '":"wrong","token":"' + token + '","grade":"complete"}\n')
+    path = Path(__file__).resolve().parents[1] / "examples/paired_search.py"
+    monkeypatch.setattr(sys, "argv", [str(path), str(folder), "--grades", str(grades), "--engine", "v"])
+    with pytest.raises(ValueError, match="duplicate"):
+        runpy.run_path(str(path), run_name="__main__")
+
+
+def test_recheck_saved_decision(tmp_path: Path) -> None:
+    from torenia.evaluation.research.journal import key
+
+    folder = tmp_path / "study"
+    save(folder)
+    path = next(folder.glob("*.input.json"))
+    row = json.loads(path.read_bytes())
+    del row["checksum"]
+    row["stop"] = "false"
+    path.write_text(json.dumps(dict(row, checksum=key(row))))
+    with pytest.raises(ValueError, match="boolean stop"):
+        outcomes(folder, "v", [])
+
+
+def test_unbound_step_rejected(tmp_path: Path) -> None:
+    from torenia.evaluation.research.journal import key
+
+    folder = tmp_path / "study"
+    save(folder)
+    collect(folder, "v", worker)
+    request = ["search", {"query": "more"}]
+    path = folder / key(["pairs-v1", "v"]) / (key(request) + ".step.json")
+    step = json.loads(path.read_bytes())
+    step["checksum"] = key([*request, step["value"]])
+    path.write_text(json.dumps(step))
+    with pytest.raises(ValueError, match="incompatible engine"):
+        collect(folder, "v", worker)
+    # A completed pair is independently bound to the engine and still reviewable.
+    assert len(packets(folder, "v")) == 2

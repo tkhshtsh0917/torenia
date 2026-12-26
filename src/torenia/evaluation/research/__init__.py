@@ -69,6 +69,8 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--directory", required=True, type=Path, help="private journal and output directory")
     p.add_argument("--run", required=True, help="arm name, e.g. baseline or candidate")
     p.add_argument("--policy", choices=("torenia", "reader", "reference"), default="torenia")
+    # Before --pair-percent, argparse accepted --p as an abbreviation of --policy.
+    p.add_argument("--p", dest="policy", choices=("torenia", "reader", "reference"), help=argparse.SUPPRESS)
     p.add_argument("--rounds", type=int, choices=range(1, 7), default=3)
     p.add_argument("--threshold", type=float, help="raw stop logit fixed on development data")
     p.add_argument(

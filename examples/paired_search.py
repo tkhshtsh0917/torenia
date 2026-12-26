@@ -12,6 +12,7 @@ from pathlib import Path
 from torenia.evaluation.research.journal import Json, compact, key
 from torenia.evaluation.research.loop import check_ids
 from torenia.evaluation.research.pairs import MissingObservation, Worker, collect, outcomes, packets, save_text
+from torenia.evaluation.research.provider import unique_fields
 
 
 def grams(text: str) -> set[str]:
@@ -67,7 +68,7 @@ def _generate(binary: Path, model: Path, data: Json) -> Json:
             timeout=150,
             check=True,
         )
-    result: Json = json.loads(proc.stdout.decode().split("[end of text]")[0].strip())
+    result: Json = json.loads(proc.stdout.decode().split("[end of text]")[0].strip(), object_pairs_hook=unique_fields)
     if (
         not isinstance(result, dict)
         or not isinstance(result.get("answer"), str)
@@ -92,7 +93,7 @@ def answer(binary: Path, model: Path, data: Json) -> Json:
 def local(model: Path, corpus: Path) -> tuple[str, Worker]:
     docs = {}
     for line in corpus.read_text(encoding="utf-8").splitlines():
-        doc = json.loads(line)
+        doc = json.loads(line, object_pairs_hook=unique_fields)
         docs[key(doc)] = doc
     if not docs:
         raise ValueError("empty collection")
@@ -154,7 +155,10 @@ def main() -> None:
             parser.error("provide corpus and gguf, or use --engine with --grades")
         engine, worker = local(args.gguf, args.corpus)
     if args.grades:
-        grades = [json.loads(line) for line in args.grades.read_text().splitlines()]
+        grades = [
+            json.loads(line, object_pairs_hook=unique_fields)
+            for line in args.grades.read_text(encoding="utf-8").splitlines()
+        ]
         for row in outcomes(args.folder, engine, grades):
             print(compact(row))
         return

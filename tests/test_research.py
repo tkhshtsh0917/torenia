@@ -447,3 +447,12 @@ def test_uncertain_changes_only_low_confidence_stops(
             assert requests[0].get("missing_requirements") == (["B?"] if seek else None)
     finally:
         j.close()
+
+
+def test_policy_abbreviation() -> None:
+    parser = research.parser()
+    args = ["--directory", "study", "--questions", "q.jsonl", "--run", "a"]
+    assert parser.parse_args(args).policy == "torenia"
+    assert parser.parse_args([*args, "--p", "reader"]) == parser.parse_args([*args, "--policy", "reader"])
+    sampled = parser.parse_args([*args, "--pair-percent", "5"])
+    assert sampled.pair_percent == 5 and sampled.policy == "torenia"

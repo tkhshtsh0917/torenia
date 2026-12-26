@@ -14,7 +14,7 @@ from pathlib import Path
 
 from .journal import Journal, Json, compact, key
 from .loop import check_ids, extend, state
-from .provider import call
+from .provider import call, unique_fields
 
 Worker = Callable[[str, Json], Json]
 
@@ -41,10 +41,32 @@ def save_text(path: Path, data: str) -> None:
             tmp.unlink(missing_ok=True)
 
 
+def _validate(item: Json, first: Json) -> list[Json]:
+    if not all(isinstance(item.get(k), str) and item[k].strip() for k in ("id", "question")):
+        raise ValueError("expected nonempty question ID and question")
+    if type(first.get("stop")) is not bool:
+        raise ValueError("expected a boolean stop decision")
+    p = first.get("p")
+    if p is not None and (type(p) not in (int, float) or not 0 <= p <= 1):
+        raise ValueError("expected a probability from 0 to 1")
+    docs = first.get("documents")
+    keep = first.get("keep")
+    if not isinstance(docs, list) or not all(isinstance(d, dict) for d in docs):
+        raise ValueError("expected a list of documents")
+    if not isinstance(keep, list) or not all(type(i) is int for i in keep):
+        raise ValueError("expected a list of integer indices")
+    pool: list[Json] = []
+    documents = [_document(doc) for doc in docs]
+    extend(pool, set(), documents)
+    check_ids(keep, len(pool))
+    return documents
+
+
 def capture(folder: Path, percent: int, study: Json, item: Json, first: Json) -> None:
     """Call for every question, before acting on the first decision. No calls to any reader or search engine."""
     if type(percent) is not int or not 1 <= percent <= 100:
         raise ValueError("expected a sample percentage from 1 to 100")
+    documents = _validate(item, first)
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     if folder.is_symlink() or folder.stat().st_mode & 0o077:
         raise ValueError("use a private pair directory")
@@ -57,7 +79,7 @@ def capture(folder: Path, percent: int, study: Json, item: Json, first: Json) ->
         protocol=key(protocol),
         id=item["id"],
         question=item["question"],
-        documents=[_document(doc) for doc in first["documents"]],
+        documents=documents,
         keep=first["keep"],
         stop=first["stop"],
         p=first.get("p"),
@@ -66,31 +88,33 @@ def capture(folder: Path, percent: int, study: Json, item: Json, first: Json) ->
 
 
 def _inputs(folder: Path) -> Iterator[Json]:
-    protocol = json.loads((folder / "study.json").read_bytes())
+    protocol = json.loads((folder / "study.json").read_bytes(), object_pairs_hook=unique_fields)
     if protocol["version"] != 1:
         raise ValueError("unknown history format")
     for file in sorted(folder.glob("*.input.json")):
-        row = json.loads(file.read_bytes())
+        row = json.loads(file.read_bytes(), object_pairs_hook=unique_fields)
         if row.pop("checksum", None) != key(row):
             raise ValueError("damaged pair input")
         if row["protocol"] != key(protocol) or file.name != key(["sample-v1", row["id"]]) + ".input.json":
             raise ValueError("inconsistent snapshot")
+        _validate(row, row)
         yield row
 
 
 def _document(doc: Json) -> Json:
-    result = {field: doc[field] for field in ("source", "title", "text", "url")}
+    result: Json = {field: doc.get(field) for field in ("source", "title", "text", "url")}
     if not all(isinstance(v, str) for v in result.values()) or not result["text"].strip() or not result["url"]:
         raise ValueError("invalid search document")
     return result
 
 
 def _step(folder: Path, worker: Worker, role: str, data: Json) -> Json:
+    # The parent name is the digest of the pinned engine ID. Bind restores to it.
     path = folder / (key([role, data]) + ".step.json")
     if path.exists():
-        saved = json.loads(path.read_bytes())
-        if saved["checksum"] != key([role, data, saved["value"]]):
-            raise ValueError("damaged pair step")
+        saved = json.loads(path.read_bytes(), object_pairs_hook=unique_fields)
+        if saved["checksum"] != key([folder.name, role, data, saved["value"]]):
+            raise ValueError("damaged pair step or incompatible engine")
         return saved["value"]
     result = worker(role, json.loads(compact(data)))
     if role == "search":
@@ -108,7 +132,7 @@ def _step(folder: Path, worker: Worker, role: str, data: Json) -> Json:
         ):
             raise ValueError("invalid comparison draft")
         check_ids(value["citations"], len(data["evidence"]))
-    _save(path, dict(value=value, checksum=key([role, data, value])))
+    _save(path, dict(value=value, checksum=key([folder.name, role, data, value])))
     return value
 
 
@@ -175,7 +199,7 @@ def _pairs(folder: Path, engine: str) -> Iterator[tuple[Json, Json]]:
     for row in _inputs(folder):
         path = folder / key(["pairs-v1", engine]) / (key(row) + ".pair.json")
         if path.exists():
-            saved = json.loads(path.read_bytes())
+            saved = json.loads(path.read_bytes(), object_pairs_hook=unique_fields)
             pair = saved["pair"]
             if saved["checksum"] != key([row, engine, pair]):
                 raise ValueError("damaged pair")
@@ -186,7 +210,7 @@ def _review_key(folder: Path, engine: str) -> bytes:
     path = folder / key(["pairs-v1", engine]) / "engine.json"
     if path.is_symlink():
         raise ValueError("invalid engine metadata")
-    meta = json.loads(path.read_bytes())
+    meta = json.loads(path.read_bytes(), object_pairs_hook=unique_fields)
     if meta["engine"] != engine:
         raise ValueError("wrong engine")
     secret = bytes.fromhex(meta["review_key"])
@@ -215,12 +239,16 @@ def packets(folder: Path, engine: str) -> list[Json]:
 
 def outcomes(folder: Path, engine: str, grades: Iterable[Json]) -> list[Json]:
     """Join blind judgments. Missing evidence or grades are never scored as an incorrect answer."""
-    known = {p["token"] for p in packets(folder, engine)}
+    cited = {p["token"]: bool(p["citations"]) for p in packets(folder, engine)}
     votes = {}
     for g in grades:
+        if not isinstance(g, dict) or not isinstance(g.get("token"), str):
+            raise ValueError("expected a judgment with a token")
         t = g["token"]
-        if t not in known or t in votes or g["grade"] not in ("complete", "citation", "wrong", "hold"):
+        if t not in cited or t in votes or g.get("grade") not in ("complete", "citation", "wrong", "hold"):
             raise ValueError("invalid or duplicate judgment")
+        if g["grade"] == "complete" and not cited[t]:
+            raise ValueError("a complete answer requires at least one citation")
         votes[t] = g["grade"]
     results = []
     for row, pair in _pairs(folder, engine):
