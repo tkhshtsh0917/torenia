@@ -116,6 +116,15 @@ def test_live_and_offline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
     with sqlite3.connect(db) as con:
         assert con.execute("select sum(usd) from costs").fetchone()[0] == pytest.approx(0.0215)
 
+    from torenia.evaluation.research.pairs import cached
+
+    folder = tmp_path / "pairs/a"
+    assert not folder.exists()
+    main([*args, "--pair-percent", "100"])
+    assert len(list(folder.glob("*.input.json"))) == 1
+    assert cached(tmp_path, folder) == dict(sampled=1, missing_answer=1)
+    assert len(prompts) == 5 and json.loads((root / "q.json").read_text()) == result
+
     # Derive a first-round answer from the journal without exposing later evidence.
     def earlier(payload: Json) -> Json:
         assert "tools" not in payload and "5m" not in payload["input"]

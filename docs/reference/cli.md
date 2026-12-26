@@ -686,8 +686,8 @@ usage: torenia research [-h] --questions QUESTIONS --directory DIRECTORY --run R
                         [--policy {torenia,reader,reference}] [--rounds {1,2,3,4,5,6}]
                         [--threshold THRESHOLD] [--coverage {retain,focus,uncertain}]
                         [--from-run FROM_RUN] [--answer-at ANSWER_AT] [--server SERVER]
-                        [--gguf GGUF] [--live] [--budget-usd BUDGET_USD] [--limit LIMIT]
-                        [--references REFERENCES]
+                        [--gguf GGUF] [--live] [--budget-usd BUDGET_USD]
+                        [--pair-percent PAIR_PERCENT] [--limit LIMIT] [--references REFERENCES]
 
 Compare search decisions on public questions with a live web API or replay their saved calls.
 
@@ -717,6 +717,9 @@ options:
   --live                allow paid calls and local inference on cache misses
   --budget-usd BUDGET_USD
                         maximum estimated API cost for this directory, including previous calls
+  --pair-percent PAIR_PERCENT
+                        save a stable 1–100 percent sample of initial states for offline paired
+                        evaluation
   --limit LIMIT         run the first N questions, e.g. for a pilot
   --references REFERENCES
                         grade against a separate JSONL of id, answer entries

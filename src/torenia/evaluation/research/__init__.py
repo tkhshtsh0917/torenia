@@ -12,6 +12,7 @@ import hashlib
 import json
 import math
 import re
+from functools import partial
 from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import urlopen
@@ -83,6 +84,11 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--budget-usd", type=float, help="maximum estimated API cost for this directory, including previous calls"
     )
+    p.add_argument(
+        "--pair-percent",
+        type=int,
+        help="save a stable 1–100 percent sample of initial states for offline paired evaluation",
+    )
     p.add_argument("--limit", type=int, help="run the first N questions, e.g. for a pilot")
     p.add_argument("--references", type=Path, help="grade against a separate JSONL of id, answer entries")
     return p
@@ -113,6 +119,8 @@ def main() -> None:
     if (args.from_run is None) != (args.answer_at is None):
         raise ValueError("use --from-run and --answer-at together")
     derived = args.from_run is not None
+    if args.pair_percent is not None and (not 1 <= args.pair_percent <= 100 or derived or args.policy != "torenia"):
+        raise ValueError("--pair-percent needs an original Torenia run and 1–100")
     if args.coverage and (derived or args.policy != "torenia"):
         raise ValueError("coverage requires an original torenia run")
     protocol = {
@@ -171,7 +179,18 @@ def main() -> None:
             elif args.policy == "reference":
                 result = call(journal, "reference", {"question": q})
             else:
-                result = run(q, args.rounds, journal, select)
+                observer = None
+                if args.pair_percent is not None:
+                    from .pairs import capture
+
+                    observer = partial(
+                        capture,
+                        root / "pairs" / args.run,
+                        args.pair_percent,
+                        dict(protocol=protocol, config=config),
+                        item,
+                    )
+                result = run(q, args.rounds, journal, select, observe=observer)
             trace = result | {"id": uid, "calls": list(journal.trace)}
             pinned(out / (uid + ".json"), trace, replay=not args.live)
             if refs:

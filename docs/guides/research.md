@@ -462,3 +462,90 @@ extractions and fills unused candidate slots. It keeps nonempty standard
 results intact. The guide includes an offline example, the diagnostic
 fields and a [44-question evaluation](html-recovery.md#evaluation) that
 separates page retrieval from passage extraction.
+
+## Collect paired answers offline (experimental)
+
+Use this when you want to ask whether another search would help, including on questions
+where the gate stopped. This records private data. Use approved public questions, a private
+directory outside your checkout, and a fixed retention period. Delete the pair directory
+when finished. Files include text, source URLs, model decisions and generated answers.
+Keep them separate from training data.
+
+### Record the initial state
+
+Add `--pair-percent 10` to an original Torenia research run, or replay an existing run
+without `--live` using the original options and this extra flag. This is opt-in. The option
+writes under `DIRECTORY/pairs/RUN` even during offline replay. It adds no provider or model
+calls. A normal live run still has its normal costs.
+
+A stable hash of the question ID selects about 10 percent before branching. Use 100 for
+a small pilot. Preserve IDs, sample rate, questions and configuration across retries.
+Reusing an ID with changed data fails. The first decision, score, kept indices and raw
+first-round results are recorded before the loop acts on the decision. Failed initial
+searches or decisions may leave no snapshot. Reconcile IDs against the input list.
+For an application with a growing question stream, call
+`torenia.evaluation.research.pairs.capture(folder, percent, study, item, first)`
+on every initial decision. Pass a fixed JSON study configuration, a unique string
+`item["id"]`, `item["question"]` and a first step with `documents`, `keep`, `stop` and optional
+`p`. Use a new folder for changes. The storage needs a private filesystem supporting hard links.
+
+### Run the comparison separately
+
+The example below runs from a checkout with a local Qwen3.5 GGUF, llama.cpp's
+`llama-completion` on PATH and a frozen JSONL collection. Use short documents like
+the search summaries in this harness. Each line needs string fields `source`, `url`,
+`title` and `text`. Freeze the corpus independently of stop decisions. Exclude reference
+answers, future information and later evidence selectively collected only for some questions.
+
+```bash
+umask 077
+pairs=/private/study/pairs/candidate
+python examples/paired_search.py "$pairs" corpus.jsonl "$LOCAL_QWEN_GGUF"
+```
+
+This CPU example uses the Qwen3.5 chat format and a 4096-token context. It starts
+a local process per uncached draft. The initial draft uses the first search in retrieval
+order. The second uses the same evidence plus up to two further passages ranked by
+shared character bigrams with the question. Both use the same reader. Neither the
+gate nor the draft determines whether to search. The example tests local retrieval.
+It does not estimate the effect of a live web search or deliver an alternative answer
+to the user.
+
+For a different local workflow, use `pairs.collect(folder, engine, worker)`. Pin the model,
+prompts, retrieval settings, corpus version and software versions in the engine name.
+The trusted worker accepts a role and JSON data. It must be stateless and offline.
+The library cannot restrict network access by custom callbacks.
+
+| Role | Input | Required output |
+| --- | --- | --- |
+| answer | question, numbered evidence | answer string, citations as unique one-based indices |
+| plan | question, initial evidence, past_queries | query string of 1–500 characters |
+| search | query | documents with the four fields above |
+
+Successful steps are cached. Raise `MissingObservation(role)` for an unavailable step.
+Retry with the same configuration. An optional cache-only probe is
+`python -m torenia.evaluation.research.pairs "$pairs"` (engine `journal-v1`).
+It reads the original journal without making requests. Exact hits can be rare and
+depend on historical decisions. Do not use cache hits alone as an unbiased sample.
+
+### Review without exposing the decision
+
+The example writes a review JSONL. Share only these packets with authorized reviewers.
+Each contains an opaque token, question, answer and cited summaries. Identical drafts
+with identical citations within a question share a judgment. Give reviewers independent
+references and original sources where needed. Ask for one JSON line per token, for example
+`{"token":"…","grade":"complete"}`. Use `complete` for correct and supported, `citation`
+for correct with inadequate support, `wrong` for incorrect or incomplete content, and
+`hold` for abstention. Resolve disagreements before joining.
+
+```bash
+python examples/paired_search.py "$pairs" corpus.jsonl "$LOCAL_QWEN_GGUF" --grades grades.jsonl
+```
+
+The Python equivalents are `packets(folder, engine)` and `outcomes(folder, engine, grades)`.
+A delta of +1 means a new complete answer, −1 a lost one. Keep both grade fields for
+other transitions. Null delta means incomplete observation or review. Null added count
+means no pair, zero means no new evidence after deduplication. A new passage need not
+be a new source. Inspect changing claims and citations before attributing an effect.
+Report completion, missingness, gains and losses separately by initial stop decision.
+Compare against simple rules at the same budget on unseen questions.

@@ -134,7 +134,14 @@ def extend(pool: list[Json], seen: set[tuple[str, str, str]], docs: list[Json]) 
             seen.add(identity)
 
 
-def run(question: str, rounds: int, journal: Journal, select: Callable[[str, list[Json]], Json] | None) -> Json:
+def run(
+    question: str,
+    rounds: int,
+    journal: Journal,
+    select: Callable[[str, list[Json]], Json] | None,
+    *,
+    observe: Callable[[Json], None] | None = None,
+) -> Json:
     query = question
     pool: list[Json] = []
     selected: list[Json] = []
@@ -164,6 +171,8 @@ def run(question: str, rounds: int, journal: Journal, select: Callable[[str, lis
             raise ValueError("invalid selection")
         selected = [pool[i - 1] for i in keep]
         trace.append(dict(query=query, **web, **decision, calls=journal.trace[start:]))
+        if len(trace) == 1 and observe is not None:
+            observe(trace[0])
         if decision["stop"]:
             break
     return answer(question, trace, selected, journal)
