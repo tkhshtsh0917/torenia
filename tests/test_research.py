@@ -120,6 +120,13 @@ def test_live_and_offline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
 
     folder = tmp_path / "pairs/a"
     assert not folder.exists()
+    original = root / "q.json"
+    saved = original.read_bytes()
+    original.write_text("{}")
+    with pytest.raises(ValueError, match="mismatch"):
+        main([*args, "--pair-percent", "100"])
+    assert not folder.exists()
+    original.write_bytes(saved)
     main([*args, "--pair-percent", "100"])
     assert len(list(folder.glob("*.input.json"))) == 1
     assert cached(tmp_path, folder) == dict(sampled=1, missing_answer=1)

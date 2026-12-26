@@ -172,6 +172,7 @@ def main() -> None:
             uid = item["id"]
             q = item["question"]
             journal.trace.clear()
+            observer = None
             if derived:
                 steps = paths[uid]
                 journal.trace.extend(k for step in steps for k in step["calls"])
@@ -179,7 +180,6 @@ def main() -> None:
             elif args.policy == "reference":
                 result = call(journal, "reference", {"question": q})
             else:
-                observer = None
                 if args.pair_percent is not None:
                     from .pairs import capture
 
@@ -190,9 +190,11 @@ def main() -> None:
                         dict(protocol=protocol, config=config),
                         item,
                     )
-                result = run(q, args.rounds, journal, select, observe=observer)
+                result = run(q, args.rounds, journal, select, observe=observer if args.live else None)
             trace = result | {"id": uid, "calls": list(journal.trace)}
             pinned(out / (uid + ".json"), trace, replay=not args.live)
+            if observer is not None and not args.live:
+                observer(trace["trace"][0])
             if refs:
                 grade = judge(journal, q, refs[uid], result["answer"])
                 pinned(

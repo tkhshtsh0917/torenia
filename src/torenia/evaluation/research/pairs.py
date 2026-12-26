@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import hmac
 import json
 import os
+import secrets
 import tempfile
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
@@ -19,7 +21,11 @@ Worker = Callable[[str, Json], Json]
 
 def _save(path: Path, value: Json) -> None:
     """Publish once. Reject concurrent conflicting observations, including changed protocols."""
-    data = compact(value)
+    save_text(path, compact(value))
+
+
+def save_text(path: Path, data: str) -> None:
+    """Atomically publish private UTF-8 text without overwriting an existing file."""
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
         tmp = Path(f.name)
         try:
@@ -29,7 +35,7 @@ def _save(path: Path, value: Json) -> None:
             try:
                 os.link(tmp, path)
             except FileExistsError:
-                if path.is_symlink() or path.read_text(encoding="utf-8") != data:
+                if path.is_symlink() or path.read_bytes() != data.encode():
                     raise ValueError(f"conflicting pair history in {path.parent}") from None
         finally:
             tmp.unlink(missing_ok=True)
@@ -135,7 +141,10 @@ def collect(folder: Path, engine: str, worker: Worker) -> dict[str, int]:
     output.mkdir(mode=0o700, exist_ok=True)
     if output.is_symlink() or output.stat().st_mode & 0o077:
         raise ValueError("use a private worker directory")
-    _save(output / "engine.json", dict(engine=engine))
+    metadata = output / "engine.json"
+    if not metadata.exists():
+        _save(metadata, dict(engine=engine, review_key=secrets.token_hex(32)))
+    _review_key(folder, engine)
     counts: Counter[str] = Counter()
     for row in _inputs(folder):
         counts["sampled"] += 1
@@ -171,17 +180,33 @@ def _pairs(folder: Path, engine: str) -> Iterator[tuple[Json, Json]]:
             yield row, pair
 
 
-def _packet(row: Json, draft: Json) -> Json:
+def _review_key(folder: Path, engine: str) -> bytes:
+    path = folder / key(["pairs-v1", engine]) / "engine.json"
+    if path.is_symlink():
+        raise ValueError("invalid engine metadata")
+    meta = json.loads(path.read_bytes())
+    if meta["engine"] != engine:
+        raise ValueError("wrong engine")
+    secret = bytes.fromhex(meta["review_key"])
+    if len(secret) != 32:
+        raise ValueError("invalid review key")
+    return secret
+
+
+def _packet(secret: bytes, row: Json, draft: Json) -> Json:
     data = dict(question=row["question"], **draft)
-    return dict(token=key([row["id"], data]), **data)
+    token = hmac.digest(secret, compact([row["id"], data]).encode(), "sha256").hex()
+    return dict(token=token, **data)
 
 
 def packets(folder: Path, engine: str) -> list[Json]:
     """Review each distinct answer with its citations, without model, question ID, turn or decision."""
     by_token = {}
+    secret = None
     for row, pair in _pairs(folder, engine):
+        secret = secret or _review_key(folder, engine)
         for side in ("before", "after"):
-            packet = _packet(row, pair[side])
+            packet = _packet(secret, row, pair[side])
             by_token[packet["token"]] = packet
     return [by_token[t] for t in sorted(by_token)]
 
@@ -197,7 +222,8 @@ def outcomes(folder: Path, engine: str, grades: Iterable[Json]) -> list[Json]:
         votes[t] = g["grade"]
     results = []
     for row, pair in _pairs(folder, engine):
-        a, b = (votes.get(_packet(row, pair[s])["token"]) for s in ("before", "after"))
+        secret = _review_key(folder, engine)
+        a, b = (votes.get(_packet(secret, row, pair[s])["token"]) for s in ("before", "after"))
         delta = None if None in (a, b) else int(b == "complete") - int(a == "complete")
         results.append(
             dict(id=row["id"], p=row["p"], stop=row["stop"], before=a, after=b, delta=delta, added=len(pair["added"]))

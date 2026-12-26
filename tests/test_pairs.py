@@ -57,7 +57,10 @@ def test_both_paths(tmp_path: Path) -> None:
                 outcomes(path, "one", votes * 2)
         with pytest.raises(ValueError):
             outcomes(path, "one", [dict(token="unknown", grade="wrong")])
-    assert packets(a, "one") == packets(b, "one")
+    left, right = packets(a, "one"), packets(b, "one")
+    assert sorted(p["answer"] for p in left) == sorted(p["answer"] for p in right)
+    with pytest.raises(ValueError):
+        outcomes(b, "one", [dict(token=left[0]["token"], grade="wrong")])
     with pytest.raises(ValueError):
         save(a, False)
     with pytest.raises(ValueError):
@@ -101,3 +104,50 @@ def test_sampling(tmp_path: Path) -> None:
             save(tmp_path / str(stop), stop, 30, str(i))
     ids = [{f.name for f in d.glob("*.input.json")} for d in tmp_path.iterdir()]
     assert ids[0] == ids[1] and 0 < len(ids[0]) < 50
+
+
+def test_example_resume(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import runpy
+    import subprocess
+    import sys
+
+    from torenia.evaluation.research.pairs import save_text
+
+    path = Path(__file__).resolve().parents[1] / "examples/paired_search.py"
+    binary = tmp_path / "llama-completion"
+    binary.write_text("first")
+    binary.chmod(0o700)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    folder = tmp_path / "study"
+    save(folder)
+    corpus = tmp_path / "docs"
+    corpus.write_text(json.dumps(doc(3)))
+    monkeypatch.setattr(sys, "argv", [str(path), str(folder), str(corpus), str(binary)])
+    script = runpy.run_path(str(path))
+    model = tmp_path / "model"
+    model.write_text("first")
+    sys.argv[-1] = str(model)
+    engine, _ = script["local"](model, corpus)
+    outputs = iter([b"{", b'{"answer":"","citations":[]}', b'{"answer":"ok","citations":[]}'])
+
+    def fake(*args: object, **kwargs: object) -> subprocess.CompletedProcess[bytes]:
+        return subprocess.CompletedProcess([], 0, next(outputs))
+
+    monkeypatch.setattr(subprocess, "run", fake)
+    for _ in range(2):
+        script["main"]()
+        assert not packets(folder, engine)
+    script["main"]()
+    script["main"]()
+    assert len(packets(folder, engine)) == 1
+    review = next(f for f in folder.glob("*.review.jsonl") if f.stat().st_size)
+    with pytest.raises(ValueError):
+        save_text(review, "changed")
+    assert json.loads(review.read_bytes()) == packets(folder, engine)[0]
+    binary.write_text("second")
+    assert engine != script["local"](model, corpus)[0]
+    grades = tmp_path / "grades"
+    grades.write_text("")
+    binary.unlink()
+    monkeypatch.setattr(sys, "argv", [*sys.argv[:2], "--grades", str(grades), "--engine", engine])
+    script["main"]()
