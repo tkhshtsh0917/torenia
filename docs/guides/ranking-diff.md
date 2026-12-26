@@ -7,7 +7,7 @@ with Python 3.11 or later.
 
 ## Try a library question
 
-Run the fictional example from the v0.7.0 checkout in a POSIX shell.
+Run the fictional example from the v0.8.0 checkout in a POSIX shell.
 
 ```bash
 PYTHONPATH=src python3 -BS examples/compare_rankings.py

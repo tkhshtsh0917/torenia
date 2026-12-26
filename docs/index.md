@@ -18,7 +18,12 @@ Rank Japanese passages, select evidence for two requirements and review claims w
 
 </div>
 
-**New in v0.7.0** · [Compare two rankings](guides/ranking-diff.md) with partial judgments.
+**New in v0.8.0** · [Would another search help?](guides/research.md#collect-paired-answers-offline-experimental)
+Record a sample of first searches, including cases where torenia stopped. Compare answers
+before and after a local follow-up and review the citations without seeing the stop decision.
+This experimental evaluation tool is opt-in. The models and default search behavior are unchanged.
+
+[Compare two rankings](guides/ranking-diff.md) with partial judgments.
 See which relevant passages entered or left the top results and whether a question
 lost its last hit. Try the offline example without a model or server.
 

@@ -9,7 +9,7 @@ To check a ranker change with incomplete labels, [compare two rankings](ranking-
 
 ## Try a batch
 
-From the v0.7.0 checkout, run the fictional example. With Python 3.11 or later and
+From the v0.8.0 checkout, run the fictional example. With Python 3.11 or later and
 no installed dependencies, you can also run
 `PYTHONPATH=src python3 -BS -m torenia audit rankings --input examples/judged_rankings.json --details`
 in a POSIX shell.

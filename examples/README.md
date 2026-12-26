@@ -4,6 +4,7 @@ Each script says in its first lines what it shows and how to run it. The [exampl
 
 | File | What it shows | Needs |
 | --- | --- | --- |
+| [`paired_search.py`](paired_search.py) | compare drafts with and without more evidence | [local GGUF, llama.cpp and saved data](../docs/guides/research.md#run-the-comparison-separately) |
 | [`compare_rankings.py`](compare_rankings.py) | compare the top two and find which passages need a judgment | [Python only](../docs/guides/ranking-diff.md) |
 | [`judged_rankings.json`](judged_rankings.json) | audit 24 fictional judgments across three questions | [Python only](../docs/guides/ranking-audit.md) |
 | [`recover_passages.py`](recover_passages.py) | keep existing candidates and recover an opening year from static HTML | [Python only](../docs/guides/html-recovery.md) |
@@ -22,7 +23,7 @@ uv run --locked torenia audit rankings --input examples/judged_rankings.json --d
 uv run --locked python examples/recover_passages.py
 ```
 
-Use the v0.7.0 checkout with one v0.3.0 relevance service for the following three examples.
+Use the v0.8.0 checkout with one v0.3.0 relevance service for the following three examples.
 
 ```bash
 uv run --locked python examples/select_passages.py --server http://127.0.0.1:8100

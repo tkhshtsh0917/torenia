@@ -3,7 +3,12 @@
 torenia helps reviewers find evidence in Japanese search results. Rank passages, select up to two
 passages for two explicit requirements, or prioritize claims for checking against a cited source.
 
-**New in v0.7.0** · [Compare two rankings](docs/guides/ranking-diff.md) for the same
+**New in v0.8.0** · [Would another search help?](docs/guides/research.md#collect-paired-answers-offline-experimental)
+Record a sample of first searches, including cases where torenia stopped. Compare answers
+before and after a local follow-up and review the citations without seeing the stop decision.
+This experimental evaluation tool is opt-in. The models and default search behavior are unchanged.
+
+[Compare two rankings](docs/guides/ranking-diff.md) for the same
 question and passages. Did the new top five lose the last relevant result?
 The Python helper tells you which passages to judge next and when you can stop.
 Try it offline from this checkout with Python 3.11 or later. No model, API key or server is needed.

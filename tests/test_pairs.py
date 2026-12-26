@@ -151,3 +151,14 @@ def test_example_resume(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
     binary.unlink()
     monkeypatch.setattr(sys, "argv", [*sys.argv[:2], "--grades", str(grades), "--engine", engine])
     script["main"]()
+
+
+def test_missing_review_key(tmp_path: Path) -> None:
+    folder = tmp_path / "study"
+    save(folder)
+    collect(folder, "test", worker)
+    metadata = next(folder.glob("*/engine.json"))
+    metadata.unlink()
+    with pytest.raises(ValueError, match="restore"):
+        collect(folder, "test", worker)
+    assert not metadata.exists()

@@ -143,6 +143,8 @@ def collect(folder: Path, engine: str, worker: Worker) -> dict[str, int]:
         raise ValueError("use a private worker directory")
     metadata = output / "engine.json"
     if not metadata.exists():
+        if any(output.iterdir()):
+            raise ValueError("missing review key, restore engine.json from backup")
         _save(metadata, dict(engine=engine, review_key=secrets.token_hex(32)))
     _review_key(folder, engine)
     counts: Counter[str] = Counter()

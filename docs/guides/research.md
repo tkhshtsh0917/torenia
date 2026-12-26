@@ -469,7 +469,9 @@ Use this when you want to ask whether another search would help, including on qu
 where the gate stopped. This records private data. Use approved public questions, a private
 directory outside your checkout, and a fixed retention period. Delete the pair directory
 when finished. Files include text, source URLs, model decisions and generated answers.
-Keep them separate from training data.
+Keep them separate from training data. Protect the parent directory too. Capture errors
+such as a full disk interrupt the run. The main journal has its own retention policy.
+Deleting the pairs folder leaves that journal intact.
 
 ### Record the initial state
 
@@ -481,7 +483,8 @@ calls. A normal live run still has its normal costs.
 A stable hash of the question ID selects about 10 percent before branching. Use 100 for
 a small pilot. Preserve IDs, sample rate, questions and configuration across retries.
 Reusing an ID with changed data fails. The first decision, score, kept indices and raw
-first-round results are recorded before the loop acts on the decision. Failed initial
+first-round results are recorded before the loop acts on the decision in live runs.
+Offline replay writes each snapshot only after matching that question's saved trace. Failed initial
 searches or decisions may leave no snapshot. Reconcile IDs against the input list.
 For an application with a growing question stream, call
 `torenia.evaluation.research.pairs.capture(folder, percent, study, item, first)`
@@ -522,6 +525,10 @@ The library cannot restrict network access by custom callbacks.
 | plan | question, initial evidence, past_queries | query string of 1–500 characters |
 | search | query | documents with the four fields above |
 
+The example prints the engine ID first. Keep it with the study. The ID covers the model,
+document set, script and resolved executable path and contents. Pin shared libraries and
+the rest of the environment separately. Timeouts and invalid drafts count as missing.
+A failing executable stops the example. Check the context limit if failures recur.
 Successful steps are cached. Raise `MissingObservation(role)` for an unavailable step.
 Retry with the same configuration. An optional cache-only probe is
 `python -m torenia.evaluation.research.pairs "$pairs"` (engine `journal-v1`).
@@ -531,15 +538,21 @@ depend on historical decisions. Do not use cache hits alone as an unbiased sampl
 ### Review without exposing the decision
 
 The example writes a review JSONL. Share only these packets with authorized reviewers.
-Each contains an opaque token, question, answer and cited summaries. Identical drafts
+Each contains an opaque token, question, answer and cited summaries. Tokens use a
+private key per study folder and engine. Keep the engine metadata private and intact.
+Back up the folder securely. If engine.json is lost, restore it before resuming.
+The content can identify people and sources or suggest which answer came later.
+These packets are not anonymized. Identical drafts
 with identical citations within a question share a judgment. Give reviewers independent
 references and original sources where needed. Ask for one JSON line per token, for example
 `{"token":"…","grade":"complete"}`. Use `complete` for correct and supported, `citation`
 for correct with inadequate support, `wrong` for incorrect or incomplete content, and
-`hold` for abstention. Resolve disagreements before joining.
+`hold` when the reader declines to answer. If the reviewer cannot judge, omit the
+vote. Resolve disagreements before joining. When retrying incomplete work, use
+the latest review file and carry over votes only for matching tokens.
 
 ```bash
-python examples/paired_search.py "$pairs" corpus.jsonl "$LOCAL_QWEN_GGUF" --grades grades.jsonl
+python examples/paired_search.py "$pairs" --engine "$SAVED_ENGINE_ID" --grades grades.jsonl
 ```
 
 The Python equivalents are `packets(folder, engine)` and `outcomes(folder, engine, grades)`.
@@ -549,3 +562,21 @@ means no pair, zero means no new evidence after deduplication. A new passage nee
 be a new source. Inspect changing claims and citations before attributing an effect.
 Report completion, missingness, gains and losses separately by initial stop decision.
 Compare against simple rules at the same budget on unseen questions.
+
+### What the pilot measured
+
+In a development replay we sampled four questions in each of 22 domains. We used
+all 88 initial searches regardless of the stop score. A local Qwen3.5-4B Q8_0 reader
+answered twice, first with the original summaries and then with two more excerpts
+retrieved by character overlap from 461 archived pages. This used a custom worker.
+The example above uses a simpler retrieval rule.
+
+| Fully supported answers | Initial | With more evidence | Gained | Lost |
+| --- | ---: | ---: | ---: | ---: |
+| 88 paired questions | 57 | 57 | 2 | 2 |
+
+Both gains involved clues already present in the initial summaries. A single AI reviewer
+used saved references and citations. The questions were known, page availability
+depended on prior retrieval, and there was no independent adjudication. This checks the
+evaluation workflow. It does not establish a better stopping rule or a gain from live
+search. The private questions, pages and judgments are excluded from the release.

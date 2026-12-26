@@ -3,6 +3,12 @@
 The scripts in [`examples/`](https://github.com/tkhshtsh0917/torenia/tree/main/examples) are short and
 complete; each says in its first lines what it shows and how to run it.
 
+## Would another search help?
+
+Use [paired search](guides/research.md#collect-paired-answers-offline-experimental) to
+review answers from a fixed local collection, including cases where the search stopped.
+Run `uv run --locked python examples/paired_search.py --help` for the example options.
+
 ## Compare two rankings
 
 Run `PYTHONPATH=src python3 -BS examples/compare_rankings.py` to see how
