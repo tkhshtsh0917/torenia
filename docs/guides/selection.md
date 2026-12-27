@@ -7,8 +7,9 @@ can see which passage ranked first for each.
 
 **Code v0.8.1 · model revision v0.3.0.** Keep existing v0.2.0 relevance or v0.3.0
 weights. For a new installation, follow [the server setup](relevance.md#try-two-passages)
-and select `--revision v0.3.0` explicitly. The default Hugging Face revision serves the
-older [stop model](serve.md), which uses a different prompt and context length.
+and pin the general model with `--revision v0.3.0` for selection.
+To reproduce search-stop decisions, download `--revision v0.1.0` into a separate
+directory and use the [stop service](serve.md) with its own prompt and context length.
 
 If a saved page produces no passages, try [HTML recovery](html-recovery.md) before
 selection. It can fill unused candidate slots without replacing existing hits.
