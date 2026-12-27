@@ -8,6 +8,7 @@ Each script says in its first lines what it shows and how to run it. The [exampl
 | [`compare_rankings.py`](compare_rankings.py) | compare the top two and find which passages need a judgment | [Python only](../docs/guides/ranking-diff.md) |
 | [`judged_rankings.json`](judged_rankings.json) | audit 24 fictional judgments across three questions | [Python only](../docs/guides/ranking-audit.md) |
 | [`recover_passages.py`](recover_passages.py) | keep existing candidates and recover an opening year from static HTML | [Python only](../docs/guides/html-recovery.md) |
+| [`review_claims.json`](review_claims.json) | split a booking answer into two claims with shared conditions | [inspect offline](../docs/guides/review.md#use-the-python-api) or [score with the general model](../docs/guides/review.md#split-an-answer-without-losing-conditions) |
 | [`review_evidence.py`](review_evidence.py) | rank passages and queue claims for checking with the same model | [v0.3.0 review guide](../docs/guides/review.md) |
 | [`select_passages.py`](select_passages.py) | keep one leader per requirement and show both score columns | [v0.3.0 relevance model](../docs/guides/selection.md), served or exported |
 | [`rank_passages.py`](rank_passages.py) | rank Japanese passages for review, keeping every ID and original rank | [v0.3.0 relevance model](../docs/guides/relevance.md), served or exported |

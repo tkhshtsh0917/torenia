@@ -40,6 +40,8 @@ Supply both requirements explicitly and inspect the two score columns.
 ## Check claims against a single source
 
 [Review claims](guides/review.md) with `examples/review_evidence.py` on the same v0.3.0 instance.
+The [booking example](guides/review.md#split-an-answer-without-losing-conditions) shows how to keep an
+exception in two claims and track an unanswered question separately.
 
 ## Ask a running server
 

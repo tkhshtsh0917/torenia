@@ -34,8 +34,9 @@ measures changes in membership and cannot tell you which order is better within 
 Already have judgments for every passage? [Audit a review budget](docs/guides/ranking-audit.md)
 to compare three ways to allocate the same number of reviews across questions.
 
-**Hugging Face migration · 27 December 2026.** Both repositories below now serve v0.3.0
-on `main`. For search stopping, pin `--revision v0.1.0` or the original commit before downloading.
+**Hugging Face migration · 27 December 2026.** Both repositories in the
+[Hugging Face collection](https://huggingface.co/collections/tkhshtsh0917/torenia-japanese-retrieval-decisions)
+now serve v0.3.0 on `main`. For search stopping, pin `--revision v0.1.0` or the original commit before downloading.
 [Update downloads from the two older relevance repositories](docs/guides/relevance.md#move-from-v020)
 before 26 January 2027 at 09:00 UTC. Existing v0.2.0 weights still work.
 
@@ -122,6 +123,8 @@ Read `passages` from most to least relevant. Read `review_first` from weakest to
 In the fictional example, the source gives 1995 for a library whose claimed opening year is 1992.
 Check that claim first. The [preview guide](docs/guides/review.md) covers input, evaluation and limitations.
 Keep every claim in the queue. A high score can still hide a contradiction.
+For a longer answer, [split it into claims](docs/guides/review.md#split-an-answer-without-losing-conditions)
+and track unanswered parts of the question separately.
 
 ## Check evidence sufficiency with v0.1.0
 

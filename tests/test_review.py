@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+from pathlib import Path
 from typing import Any
 from urllib.request import Request
 
@@ -17,6 +18,22 @@ def item(uid: str) -> dict[str, Any]:
     return dict(
         id=uid, question="開館年は？", claim="1987年に開館した。", source="example.org", excerpts=["沿革", "1987年開館"]
     )
+
+
+def test_split_example_retains_scope_and_only_scores_stated_claims() -> None:
+    path = Path(__file__).resolve().parents[1] / "examples/review_claims.json"
+    items = json.loads(path.read_text(encoding="utf-8"))["claims"]
+    rows = records(items)
+    assert [row["id"] for row in rows] == ["workshop-method", "workshop-deadline"]
+    method, deadline = [row["input"]["state"] for row in rows]
+    for state in (method, deadline):
+        assert state["question"] == "青谷工房の夜間枠の予約方法、締切、変更手数料は？"
+        assert state["claim"].startswith("2026年度、青谷工房の会員向け夜間枠（休館日を除く）")
+        assert "手数料" not in state["claim"]
+        assert state["evidence"][0]["text"] == "青谷工房 2026年度 会員向け夜間枠（休館日を除く）"
+    assert "ウェブ" in method["claim"]
+    assert "前日17時" in deadline["claim"]
+    assert deadline["evidence"][1]["text"] == "予約締切は前日"
 
 
 def test_review_order_and_schema() -> None:

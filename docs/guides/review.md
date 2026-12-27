@@ -63,22 +63,94 @@ Missing sources, empty excerpts and duplicate IDs fail validation. The limit is 
 including the prompt. Use a server with context shifting disabled. On failure, keep the item for manual
 review or retry with better evidence. The example emits no partial queue.
 
+## Split an answer without losing conditions
+
+A single answer can contain a supported statement, an unsupported detail and a missing answer.
+Start with the original question and answer. Here is a fictional booking example.
+
+> **Question**　青谷工房の夜間枠の予約方法、締切、変更手数料は？
+>
+> **Answer**　2026年度、青谷工房の会員向け夜間枠（休館日を除く）はウェブで予約できます。締切は前日17時です。
+
+First list the three things the question asks for. Then identify the claims the answer actually makes.
+Here, both sentences refer to the same year, workshop, membership, time slot and exception.
+The second sentence inherits those conditions from the first.
+
+| Requested detail | Claim to check | What the reviewer can tell from the excerpts |
+| --- | --- | --- |
+| Booking method | 2026年度、青谷工房の会員向け夜間枠（休館日を除く）はウェブで予約できます。 | The page heading sets the scope. The next excerpt confirms web booking. |
+| Deadline | 2026年度、青谷工房の会員向け夜間枠（休館日を除く）の予約締切は前日17時です。 | The excerpt ends at `予約締切は前日`. Check the original page for the hour. |
+| Change fee | No claim | Mark this as unanswered in your application. Inventing a claim such as `変更は無料です。` would change the answer. |
+
+The file `examples/review_claims.json` contains the two hand-written claims. Both keep the original
+question and pair the page heading with the relevant passage from that page. From the checkout, run
+the example against the [general server](relevance.md#try-two-passages).
+
+```bash
+uv run --locked python examples/review_evidence.py --server http://127.0.0.1:8100 --check-server --input examples/review_claims.json
+```
+
+Look up `workshop-method` and `workshop-deadline` in `review_first` by ID, regardless of order.
+Keep the original answer, the unanswered fee question and the clipped excerpt visible to the reviewer.
+The script only scores the claims you supply. It cannot find omissions or split answers for you.
+
+### Check the scope before scoring
+
+- Read each claim on its own. Preserve the subject, dates, units, negation and exceptions that apply
+  to it. Keep the answer's own values even if the source disagrees.
+- Carry a condition over only when its scope is clear. In `会員は予約できます。学生会員に限り変更は無料です。`,
+  the student restriction applies only to the fee. Dropping `に限り` or applying it to booking changes the meaning.
+- Compare the claims back to the answer. Check that every conclusion is represented and that no assumption
+  has become a fact. If a reference such as `その場合` is ambiguous, flag the original for manual review.
+
+### Distinguish a missing detail from a contradiction
+
+For the deadline claim, try changing only the second excerpt in a copy of the file.
+Keep the same heading. The table gives a reviewer's interpretation. Model scores may vary.
+
+| Second excerpt | Interpretation |
+| --- | --- |
+| 予約締切は前日17時です。 | Support. The hour agrees. |
+| 予約締切は前日16時です。 | Refutation. The same booking has a different deadline. |
+| 予約締切は前日 | Unknown. The visible text ends before the hour. |
+| 昼間枠の予約締切は前日16時です。 | Unknown. The text gives the hour for a different slot. |
+
+A low support score alone cannot distinguish the last three cases. If you recover the missing text,
+retain the original excerpts and record the new evidence separately. Even if both claims are supported,
+the change fee still needs an answer.
+
 ## Use the Python API
+
+To inspect the prepared inputs **without a server**, run this from the repository root.
+`records` checks the input structure. The caller still checks whether each claim preserves its conditions.
 
 ```python
 import json
 from pathlib import Path
 
+from torenia.review import records
+
+items = json.loads(Path("examples/review_claims.json").read_text(encoding="utf-8"))
+for row in records(items["claims"]):
+    print(row["id"], row["input"]["state"]["claim"])
+```
+
+To score the same `items` with the general server, continue in the same Python session.
+
+```python
 from torenia.evaluation.predict import ask
 from torenia.relevance import MAX_INPUT_TOKENS
 from torenia.review import prioritize
+from torenia.serve import check_server
+
+server = "http://127.0.0.1:8100"
+check_server(server, "general")
 
 
 def predict(row):
-    return ask("http://127.0.0.1:8100", row, max_tokens=MAX_INPUT_TOKENS)
+    return ask(server, row, max_tokens=MAX_INPUT_TOKENS)
 
 
-items = json.loads(Path("claims.json").read_text(encoding="utf-8"))
 for row in prioritize(items["claims"], predict):
     print(row["id"], row["original_rank"], row["support_score"])
 ```
