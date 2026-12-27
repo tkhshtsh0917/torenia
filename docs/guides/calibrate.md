@@ -1,5 +1,8 @@
 # Calibrate on your own search
 
+For the published stop model, start [the checked service](serve.md#start-it) before collecting predictions.
+For a custom server, verify its weights separately and omit `--expect-role stop`.
+
 The model was trained on synthetic evidence. On real search results its probabilities need a stop threshold,
 and perhaps a temperature, set on states from the search you will use it with: the evidence one search engine
 returns (its length, its form) can call for a different threshold than another's. The
@@ -15,7 +18,7 @@ sets one on yours.
 - **Predictions:** the probability the served GGUF returns for each state, at temperature 1:
 
 ```bash
-uv run torenia predict --records calibration.records.jsonl --server http://127.0.0.1:8099 --output calibration.pred.jsonl
+uv run torenia predict --records calibration.records.jsonl --server http://127.0.0.1:8099 --expect-role stop --output calibration.pred.jsonl
 ```
 
 ## Run it

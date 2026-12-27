@@ -47,8 +47,8 @@ Supply both requirements explicitly and inspect the two score columns.
 prints the probability that the evidence answers the question, and the decision at `--threshold`:
 
 ```bash
-uv run python examples/ask_llama_server.py --threshold T
-uv run python examples/ask_llama_server.py --state state.json --threshold T
+uv run python examples/ask_llama_server.py --check-server --threshold T
+uv run python examples/ask_llama_server.py --check-server --state state.json --threshold T
 ```
 
 A state file holds `question` and `evidence`, a list of snippets with `source`, `title` and `text`, in the

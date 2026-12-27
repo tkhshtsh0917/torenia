@@ -37,6 +37,7 @@ COMMANDS = {
     "records": Command("torenia.records", "turn accepted rows into training and evaluation records"),
     "train": Command("torenia.training.train", "train the decision model"),
     "average": Command("torenia.training.merge", "average the weights of several exports"),
+    "serve": Command("torenia.serve", "verify a released GGUF for its task and start llama-server"),
     "predict": Command("torenia.evaluation.predict", "score records with an export or a llama-server"),
     "research": Command("torenia.evaluation.research", "run or replay a web search loop with a decision model"),
     "research report": Command(

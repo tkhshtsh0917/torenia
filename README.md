@@ -33,7 +33,9 @@ to compare three ways to allocate the same number of reviews across questions.
 relevance files also work. This release changes the code and documentation only.
 
 **Select the revision explicitly.** The original stop model uses the same repository names and Q8_0 filename.
-Keep separate directories and check the digest before starting either server. Stop if a check fails.
+Keep the files in separate directories. From this checkout, [`torenia serve`](docs/guides/serve.md#start-it)
+checks the file against the release digests for your chosen task before starting llama-server.
+The examples use `--check-server` to catch a mix-up between the two running services.
 
 | Use case | Transformers | GGUF | Guide |
 | --- | --- | --- | --- |
@@ -67,16 +69,14 @@ and keep the final labeling decision with a reviewer.
 From this checkout, use the Hugging Face CLI and a llama.cpp build with `/v1/systemone` (tested with build 13368).
 
 ```bash
-hf download tkhshtsh0917/torenia-4B-GGUF torenia-4b-Q8_0.gguf SHA256SUMS --revision v0.3.0 --local-dir ./torenia-030 &&
-echo '9589aec994789995d52fc260c75d904c5152ee909cc574b60abc91a5693e70b5  ./torenia-030/torenia-4b-Q8_0.gguf' | shasum -a 256 -c - &&
-llama-server -m ./torenia-030/torenia-4b-Q8_0.gguf -c 2048 --parallel 1 \
-  --flash-attn on --no-context-shift --host 127.0.0.1 --port 8100
+hf download tkhshtsh0917/torenia-4B-GGUF torenia-4b-Q8_0.gguf --revision v0.3.0 --local-dir ./torenia-030 &&
+uv run --locked torenia serve general ./torenia-030/torenia-4b-Q8_0.gguf
 ```
 
 Run the example in another terminal from the same checkout.
 
 ```bash
-uv run --locked python examples/rank_passages.py --server http://127.0.0.1:8100
+uv run --locked python examples/rank_passages.py --server http://127.0.0.1:8100 --check-server
 ```
 
 The passage with an opening year (`year`) should rank above a passage about a weekly closing day (`hours`).
@@ -94,7 +94,7 @@ If a question asks when two libraries opened, the first two results might both d
 library. Give each library its own question and score the same candidates against both.
 
 ```bash
-uv run --locked python examples/select_passages.py --server http://127.0.0.1:8100
+uv run --locked python examples/select_passages.py --server http://127.0.0.1:8100 --check-server
 ```
 
 In this example, `leaders` and `selected` are both `["blue", "white"]`. The result also includes both
@@ -108,7 +108,7 @@ These counts measure evidence in the displayed passages. Final answer quality wa
 ## Review claims with the same server
 
 ```bash
-uv run --locked python examples/review_evidence.py --server http://127.0.0.1:8100
+uv run --locked python examples/review_evidence.py --server http://127.0.0.1:8100 --check-server
 ```
 
 Read `passages` from most to least relevant. Read `review_first` from weakest to strongest support.
@@ -123,10 +123,11 @@ evidence covers the entire question. Follow the [serving guide](docs/guides/serv
 and the request format. Keep its 8,192-token context and threshold separate from the relevance service.
 
 ```bash
-hf download tkhshtsh0917/torenia-4B-GGUF torenia-4b-Q8_0.gguf SHA256SUMS --revision d4cd8e66e0bec4270e2517388f24dc14d1a7a435 --local-dir ./stop-010 &&
-echo '63bd86adbc006d3c9a44f24742acafb38743c8a554c026a3e7bad4e2f921c9d5  ./stop-010/torenia-4b-Q8_0.gguf' | shasum -a 256 -c - &&
-llama-server -m ./stop-010/torenia-4b-Q8_0.gguf -c 8192 --parallel 1 --flash-attn on --no-context-shift --port 8099
+hf download tkhshtsh0917/torenia-4B-GGUF torenia-4b-Q8_0.gguf --revision d4cd8e66e0bec4270e2517388f24dc14d1a7a435 --local-dir ./stop-010 &&
+uv run --locked torenia serve stop ./stop-010/torenia-4b-Q8_0.gguf
 ```
+
+In another terminal, try `uv run --locked python examples/ask_llama_server.py --check-server --threshold 0.0407` with this Q8_0 file.
 
 Stop when the returned probability reaches the threshold of the model card, and check that threshold on your own search ([docs/guides/calibrate.md](docs/guides/calibrate.md)). The default recipe targets this task. Each model card describes its own training mix. The checkout does not include the full training sets or reproduce either release end to end.
 
@@ -151,6 +152,7 @@ Run `torenia --help` for the data, training and evaluation commands. The selecti
 | Synthetic data | `torenia synth settings`, `twins`, `evidence`, `states`, `verify`, `accept`, `shape`, `instructions`, `vocabulary` |
 | Checks of the data | `torenia check overlap`, `torenia check shortcuts` |
 | Records and training | `torenia records`, `torenia train`, `torenia average` |
+| Serving | `torenia serve` |
 | Evaluation | `torenia predict`, `score`, `calibrate`, `compare`, `screen`, `stress` |
 | Export | `torenia export gguf`, `torenia check gguf` |
 

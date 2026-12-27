@@ -28,6 +28,7 @@ from urllib.error import URLError
 from ask_llama_server import decision_record
 
 from torenia.evaluation.predict import ask, export_predictor
+from torenia.serve import require_server
 
 Page = dict[str, str]
 
@@ -72,12 +73,15 @@ def main() -> None:
     model.add_argument("--server", default="http://127.0.0.1:8099", help="llama-server base URL")
     model.add_argument("--export", type=Path, help="Transformers export directory")
     parser.add_argument("--device", default="cuda", help="where --export is loaded")
+    parser.add_argument("--check-server", action="store_true", help="require the stop alias from torenia serve")
     args = parser.parse_args()
+    if args.check_server:
+        require_server(parser, None if args.export else args.server, "stop")
 
     predict = export_predictor(args.export, args.device) if args.export else None
 
     def decide(record: dict[str, Any]) -> float:
-        p = predict(record) if predict else ask(args.server, record)
+        p = predict(record) if predict else ask(args.server.rstrip("/"), record)
         if isinstance(p, list):
             raise ValueError("this loop needs a noul decision")
         return p

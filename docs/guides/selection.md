@@ -18,7 +18,7 @@ selection. It can fill unused candidate slots without replacing existing hits.
 Run this from the repository with the Q8_0 service on port 8100.
 
 ```bash
-uv run --locked python examples/select_passages.py --server http://127.0.0.1:8100
+uv run --locked python examples/select_passages.py --server http://127.0.0.1:8100 --check-server
 ```
 
 The script uses the following fictional input. Save it as `pair.json` to edit the questions or candidates.
@@ -35,7 +35,7 @@ The script uses the following fictional input. Save it as `pair.json` to edit th
 ```
 
 ```bash
-uv run --locked python examples/select_passages.py --input pair.json --server http://127.0.0.1:8100
+uv run --locked python examples/select_passages.py --input pair.json --server http://127.0.0.1:8100 --check-server
 ```
 
 For a [local Transformers export](relevance.md#try-two-passages), use the same input.

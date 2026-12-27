@@ -25,6 +25,7 @@ from urllib.error import URLError
 
 from torenia.evaluation.predict import ask
 from torenia.records import CRITERIA, INSTRUCTIONS
+from torenia.serve import require_server
 
 EXAMPLE = {
     "question": "青谷市立図書館の開館年は？",
@@ -56,13 +57,16 @@ def main() -> None:
     parser.add_argument("--server", default="http://127.0.0.1:8099")
     parser.add_argument("--state", type=Path, help="JSON file with `question` and `evidence`")
     parser.add_argument("--threshold", type=float, help="stop when the probability reaches this")
+    parser.add_argument("--check-server", action="store_true", help="require the stop alias from torenia serve")
     args = parser.parse_args()
+    if args.check_server:
+        require_server(parser, args.server, "stop")
 
     state = json.loads(args.state.read_text(encoding="utf-8")) if args.state else EXAMPLE
     if any(not {"source", "title", "text"} <= set(e) for e in state.get("evidence", [])) or "question" not in state:
         parser.error("the state needs `question`, and `source`, `title` and `text` in every snippet of `evidence`")
     try:
-        probability = ask(args.server, decision_record(state))
+        probability = ask(args.server.rstrip("/"), decision_record(state))
     except URLError as e:
         parser.exit(1, f"no answer from llama-server at {args.server} ({e.reason}); see docs/guides/serve.md\n")
 

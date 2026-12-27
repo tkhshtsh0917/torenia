@@ -3,7 +3,7 @@
 This page covers the published v0.1.0 stop model. For the v0.3.0 relevance model, see [Rank Japanese passages](relevance.md).
 
 The GGUF files carry the prompt template and a temperature in their metadata, and llama.cpp's server answers
-the decision on its native `/v1/systemone` endpoint. No Python is needed at serving time.
+the decision on its native `/v1/systemone` endpoint. The optional Python launcher checks the file and then hands control to llama-server.
 
 ## Get the server
 
@@ -35,19 +35,50 @@ The GGUF files are in [tkhshtsh0917/torenia-4B-GGUF](https://huggingface.co/tkhs
 [model card](https://huggingface.co/tkhshtsh0917/torenia-4B/tree/19092b78bdeb9eefab055e9299c4afcca84ee799) is beside the weights for Transformers:
 
 ```bash
-hf download tkhshtsh0917/torenia-4B-GGUF torenia-4b-Q8_0.gguf SHA256SUMS --revision d4cd8e66e0bec4270e2517388f24dc14d1a7a435 --local-dir ./stop-010 &&
-echo '63bd86adbc006d3c9a44f24742acafb38743c8a554c026a3e7bad4e2f921c9d5  ./stop-010/torenia-4b-Q8_0.gguf' | shasum -a 256 -c -
+hf download tkhshtsh0917/torenia-4B-GGUF torenia-4b-Q8_0.gguf --revision d4cd8e66e0bec4270e2517388f24dc14d1a7a435 --local-dir ./stop-010
 ```
 
 ## Start it
 
+From the checkout, put `llama-server` on PATH (for a local build, add its `build/bin` directory).
+Choose the task explicitly. The launcher hashes the local file and refuses unknown or mismatched weights.
+It binds to 127.0.0.1 with one slot, flash attention on and context shifting disabled.
+
 ```bash
+uv run --locked torenia serve stop ./stop-010/torenia-4b-Q8_0.gguf
+```
+
+| Task | Accepted release files | Port | Context |
+| --- | --- | ---: | ---: |
+| `stop` for sufficiency | v0.1.0 Q8_0 and BF16 | 8099 | 8,192 |
+| `general` for ranking, selection and claim review | [v0.3.0](relevance.md#try-two-passages), all 15 GGUF variants | 8100 | 2,048 |
+
+Add `--check-only` to verify a file without starting the server. The SHA-256 values come from the
+two pinned releases and are bundled with torenia. Renaming a file or replacing a local checksum
+list cannot change its task. Identical weights from older downloads work too. Keep the file stable
+during startup. Launch in a shell without `LLAMA_ARG_*` overrides.
+
+In another terminal, check the service before sending a question.
+
+```bash
+uv run --locked python examples/ask_llama_server.py --check-server --threshold 0.0407
+```
+
+The examples with `--check-server` and `torenia predict --server URL --expect-role stop` (or `general`)
+read `/v1/models` once before inference. They require a single alias matching the task and release.
+This catches swapped endpoints on a trusted server. A remote server can claim any alias.
+The check accepts all variants for the task. Use the threshold for the specific quantization you verified.
+
+For custom weights or a standalone llama-server, the existing clients still work without these
+options. Verify your own files and connection separately. To run the stop Q8_0 without Python,
+chain the digest check and the launch so a failed check stops the command.
+
+```bash
+echo '63bd86adbc006d3c9a44f24742acafb38743c8a554c026a3e7bad4e2f921c9d5  ./stop-010/torenia-4b-Q8_0.gguf' | shasum -a 256 -c - &&
 llama-server -m ./stop-010/torenia-4b-Q8_0.gguf -c 8192 --parallel 1 --flash-attn on --no-context-shift --port 8099
 ```
 
-From your own build, the server is `build/bin/llama-server`.
-
-Stop if the checksum fails. An unpinned Hub shortcut may load a different model as the default
+An unpinned Hub shortcut may load a different model as the default
 revision evolves. Always use the pinned stop file with the stop prompt. Its published Q8_0 threshold
 is 0.0407. Keep the [v0.3.0 review service](review.md) in its own directory on another port.
 

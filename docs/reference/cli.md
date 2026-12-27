@@ -650,13 +650,31 @@ options:
   --output OUTPUT
 ```
 
+## `torenia serve`
+
+Verify a released GGUF for its task and start llama-server.
+
+```text
+usage: torenia serve [-h] [--check-only] {stop,general} model
+
+Start a local llama-server with a released GGUF for an explicit task.
+
+positional arguments:
+  {stop,general}  stop for sufficiency, general for ranking, selection and review
+  model           path to the released GGUF
+
+options:
+  -h, --help      show this help message and exit
+  --check-only    verify the file without starting llama-server
+```
+
 ## `torenia predict`
 
 Score records with an export or a llama-server.
 
 ```text
 usage: torenia predict [-h] --records RECORDS (--export EXPORT | --server SERVER)
-                       [--device DEVICE] --output OUTPUT
+                       [--expect-role {stop,general}] [--device DEVICE] --output OUTPUT
 
 Score records with a trained model: the Transformers export, or a GGUF behind llama-server.
 
@@ -669,11 +687,13 @@ Writes the ID and p for noul, or the ordered probabilities for choice and score.
 `--export` needs torch, transformers and tokenizers (torenia.decision); `--server` needs nothing installed.
 
 options:
-  -h, --help         show this help message and exit
-  --records RECORDS  torenia.records output
-  --export EXPORT    export directory, loaded with Transformers
-  --server SERVER    llama-server base URL
-  --device DEVICE    where --export is loaded
+  -h, --help            show this help message and exit
+  --records RECORDS     torenia.records output
+  --export EXPORT       export directory, loaded with Transformers
+  --server SERVER       llama-server base URL
+  --expect-role {stop,general}
+                        check the torenia serve alias before scoring
+  --device DEVICE       where --export is loaded
   --output OUTPUT
 ```
 

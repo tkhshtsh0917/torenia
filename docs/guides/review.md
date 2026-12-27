@@ -10,7 +10,7 @@ Start the [v0.3.0 Q8_0 server](relevance.md#try-two-passages). Existing v0.2.0 r
 can reuse their weights with this checkout. The stop service on port 8099 uses different weights.
 
 ```bash
-uv run --locked python examples/review_evidence.py --server http://127.0.0.1:8100
+uv run --locked python examples/review_evidence.py --server http://127.0.0.1:8100 --check-server
 ```
 
 The fictional example ranks two passages, then checks two claims using the same model.
@@ -51,7 +51,7 @@ such as a required source, date or unit.
 ```
 
 ```bash
-uv run --locked python examples/review_evidence.py --server http://127.0.0.1:8100 --input claims.json
+uv run --locked python examples/review_evidence.py --server http://127.0.0.1:8100 --check-server --input claims.json
 ```
 
 Add the top-level `question` and `passages` from the [ranking example](relevance.md) to run both tasks.

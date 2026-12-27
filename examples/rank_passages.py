@@ -11,6 +11,7 @@ from typing import Any
 from torenia.decision import read_contract
 from torenia.evaluation.predict import Record, ask, export_predictor
 from torenia.relevance import MAX_INPUT_TOKENS, rank
+from torenia.serve import require_server
 
 EXAMPLE = {
     "question": "青谷図書館と白浜図書館の開館年はそれぞれ何年ですか。",
@@ -33,7 +34,10 @@ def predictor(parser: argparse.ArgumentParser) -> tuple[argparse.Namespace, Call
     parser.add_argument("--device", default="cpu", help="device for --export")
     parser.add_argument("--bf16", action="store_true", help="keep the export weights in BF16 on supported devices")
     parser.add_argument("--input", type=Path, help="input JSON file (defaults to a fictional example)")
+    parser.add_argument("--check-server", action="store_true", help="require the general alias from torenia serve")
     args = parser.parse_args()
+    if args.check_server:
+        require_server(parser, None if args.export else args.server, "general")
     if args.bf16 and not args.export:
         parser.error("--bf16 requires --export")
 

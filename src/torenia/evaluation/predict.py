@@ -20,6 +20,7 @@ from urllib.request import Request, urlopen
 
 from torenia.jsonl import lines as jsonl_lines
 from torenia.outputs import refuse_existing
+from torenia.serve import PROFILES, require_server
 
 Record = dict[str, Any]
 """One line of `torenia.records` output: `id`, `input`, `target` and `metadata`."""
@@ -93,10 +94,13 @@ def main() -> None:
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--export", type=Path, help="export directory, loaded with Transformers")
     source.add_argument("--server", help="llama-server base URL")
+    parser.add_argument("--expect-role", choices=PROFILES, help="check the torenia serve alias before scoring")
     parser.add_argument("--device", default="cuda", help="where --export is loaded")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     refuse_existing(args.output)
+    if args.expect_role:
+        require_server(parser, args.server, args.expect_role)
 
     records: list[Record] = [json.loads(line) for line in jsonl_lines(args.records.read_text(encoding="utf-8"))]
 

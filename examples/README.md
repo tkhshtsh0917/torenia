@@ -23,19 +23,19 @@ uv run --locked torenia audit rankings --input examples/judged_rankings.json --d
 uv run --locked python examples/recover_passages.py
 ```
 
-Use the v0.8.0 checkout with one v0.3.0 relevance service for the following three examples.
+Start [the v0.3.0 service](../docs/guides/relevance.md#try-two-passages) with `torenia serve general` for the following three examples.
 
 ```bash
-uv run --locked python examples/select_passages.py --server http://127.0.0.1:8100
-uv run --locked python examples/review_evidence.py --server http://127.0.0.1:8100
-uv run --locked python examples/rank_passages.py --server http://127.0.0.1:8100
+uv run --locked python examples/select_passages.py --server http://127.0.0.1:8100 --check-server
+uv run --locked python examples/review_evidence.py --server http://127.0.0.1:8100 --check-server
+uv run --locked python examples/rank_passages.py --server http://127.0.0.1:8100 --check-server
 ```
 
 For stopping, use the [pinned v0.1.0 model](../docs/guides/serve.md) on a separate server.
 
 ```bash
-uv run python examples/ask_llama_server.py --threshold T
-uv run python examples/search_loop.py --threshold T
+uv run python examples/ask_llama_server.py --check-server --threshold T
+uv run python examples/search_loop.py --check-server --threshold T
 uv run python examples/decide_with_transformers.py --export RUN/export --device cpu --show-prompt
 ```
 

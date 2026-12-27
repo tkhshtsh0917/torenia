@@ -11,20 +11,20 @@ Keep each ID so a reviewer can inspect the original evidence. With judgments for
 
 ## Try two passages
 
-Use the same service for ranking and [claim review](review.md). Stop if the checksum fails. The reference run used llama.cpp build 13368,
+Run these commands from the checkout with `llama-server` on your PATH.
+Use the same service for ranking and [claim review](review.md).
+[The launcher](serve.md#start-it) checks the GGUF digest. The example checks the server alias before sending passages. The reference run used llama.cpp build 13368,
 one slot and a 2,048-token context. The example uses port 8100 to leave the stop service on port 8099.
 
 ```bash
-hf download tkhshtsh0917/torenia-4B-GGUF torenia-4b-Q8_0.gguf SHA256SUMS --revision v0.3.0 --local-dir ./torenia-030 &&
-echo '9589aec994789995d52fc260c75d904c5152ee909cc574b60abc91a5693e70b5  ./torenia-030/torenia-4b-Q8_0.gguf' | shasum -a 256 -c - &&
-llama-server -m ./torenia-030/torenia-4b-Q8_0.gguf -c 2048 --parallel 1 \
-  --flash-attn on --no-context-shift --host 127.0.0.1 --port 8100
+hf download tkhshtsh0917/torenia-4B-GGUF torenia-4b-Q8_0.gguf --revision v0.3.0 --local-dir ./torenia-030 &&
+uv run --locked torenia serve general ./torenia-030/torenia-4b-Q8_0.gguf
 ```
 
 In the repository, run the built-in example from another terminal.
 
 ```bash
-uv run --locked python examples/rank_passages.py --server http://127.0.0.1:8100
+uv run --locked python examples/rank_passages.py --server http://127.0.0.1:8100 --check-server
 ```
 
 The question asks when two libraries opened. One passage gives a closing day, the other gives one opening year.
