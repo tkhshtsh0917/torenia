@@ -52,11 +52,25 @@ hf download tkhshtsh0917/torenia-4B --revision v0.3.0 --local-dir ./torenia-hf-0
 uv run --locked --group model python examples/rank_passages.py --export ./torenia-hf-030 --device cpu --bf16
 ```
 
-The weights and ranking prompt match v0.2.0. Existing users can keep the original files from
-[GGUF b2c3157](https://huggingface.co/tkhshtsh0917/torenia-4B-relevance-GGUF/tree/b2c31575978e752d4fa512b0e90acaddc4253418)
-and [Transformers 9e2552f](https://huggingface.co/tkhshtsh0917/torenia-4B-relevance/tree/9e2552fa60c4b8898dc910cc9a41f29adb64c183).
-Use the full commit of the matching repository. If a download stalls, try setting `HF_HUB_DISABLE_XET=1`.
-The Transformers example uses the decision interface in this checkout.
+## Move from v0.2.0
+
+The two older repositories will become private after **26 January 2027 at 09:00 UTC**
+(18:00 JST). Update scripts, model IDs and pinned URLs before then. An old commit ID
+belongs to its original repository. Replace it with the revision shown below.
+
+| Old repository under `tkhshtsh0917` | New repository | Revision |
+| --- | --- | --- |
+| `torenia-4B-relevance` | [tkhshtsh0917/torenia-4B](https://huggingface.co/tkhshtsh0917/torenia-4B/tree/v0.3.0) | `v0.3.0` |
+| `torenia-4B-relevance-GGUF` | [tkhshtsh0917/torenia-4B-GGUF](https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF/tree/v0.3.0) | `v0.3.0` |
+
+Keep existing v0.2.0 weights. The BF16 export, all 15 GGUF weights and the ranking prompt
+are unchanged. Use the commands above for a fresh download. If a download stalls, try
+`HF_HUB_DISABLE_XET=1`. The Transformers example uses the decision interface in this checkout.
+
+Since 27 December 2026, `main` in both destinations serves the general model.
+For [search stopping](serve.md), use `--revision v0.1.0` or the original commit and a separate directory.
+
+## Check the download
 
 To check the Q8_0 file against the downloaded checksum list, run the following from the checkout.
 

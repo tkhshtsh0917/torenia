@@ -18,6 +18,10 @@ Rank Japanese passages, select evidence for two requirements and review claims w
 
 </div>
 
+**Hugging Face migration** · Both default downloads now use v0.3.0.
+[Move from v0.2.0](guides/relevance.md#move-from-v020) before 26 January 2027 at 09:00 UTC.
+For [search stopping](guides/serve.md), pin `--revision v0.1.0` or the original commit.
+
 **New in v0.8.1** · [Check which model you are running](guides/serve.md#start-it)
 The stop and general models share a filename. `torenia serve` checks the GGUF against
 the release digests before launch. Use `--check-server` in the examples to catch a

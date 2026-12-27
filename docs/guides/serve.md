@@ -78,8 +78,10 @@ echo '63bd86adbc006d3c9a44f24742acafb38743c8a554c026a3e7bad4e2f921c9d5  ./stop-0
 llama-server -m ./stop-010/torenia-4b-Q8_0.gguf -c 8192 --parallel 1 --flash-attn on --no-context-shift --port 8099
 ```
 
-An unpinned Hub shortcut may load a different model as the default
-revision evolves. Always use the pinned stop file with the stop prompt. Its published Q8_0 threshold
+Since 27 December 2026, the Hub default is the general v0.3.0 model.
+Replace the unpinned `llama-server -hf` shortcut in historical model cards with the download
+and launch steps above. The [v0.1.0 tag](https://huggingface.co/tkhshtsh0917/torenia-4B-GGUF/tree/v0.1.0)
+and the pinned commit above resolve to the same stop files. Always use the stop prompt with these files. Its published Q8_0 threshold
 is 0.0407. Keep the [v0.3.0 review service](review.md) in its own directory on another port.
 
 `-c 8192` is the longest input the model was trained on. With `--no-context-shift`, a longer input is refused

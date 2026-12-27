@@ -34,8 +34,10 @@ measures changes in membership and cannot tell you which order is better within 
 Already have judgments for every passage? [Audit a review budget](docs/guides/ranking-audit.md)
 to compare three ways to allocate the same number of reviews across questions.
 
-**For ranking, selection and claim review, keep the v0.3.0 model.** Existing v0.2.0
-relevance files also work. This release changes the code and documentation only.
+**Hugging Face migration · 27 December 2026.** Both repositories below now serve v0.3.0
+on `main`. For search stopping, pin `--revision v0.1.0` or the original commit before downloading.
+[Update downloads from the two older relevance repositories](docs/guides/relevance.md#move-from-v020)
+before 26 January 2027 at 09:00 UTC. Existing v0.2.0 weights still work.
 
 **Select the revision explicitly.** The original stop model uses the same repository names and Q8_0 filename.
 Keep the files in separate directories. From this checkout, [`torenia serve`](docs/guides/serve.md#start-it)
