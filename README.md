@@ -3,7 +3,12 @@
 torenia helps reviewers find evidence in Japanese search results. Rank passages, select up to two
 passages for two explicit requirements, or prioritize claims for checking against a cited source.
 
-**New in v0.8.0** · [Would another search help?](docs/guides/research.md#collect-paired-answers-offline-experimental)
+**New in v0.8.1** · [Check which model you are running](docs/guides/serve.md#start-it)
+The stop and general models share a filename. `torenia serve` checks the GGUF against
+the release digests before launch. Use `--check-server` in the examples to catch a
+connection to the wrong service before sending evidence.
+
+[Would another search help?](docs/guides/research.md#collect-paired-answers-offline-experimental)
 Record a sample of first searches, including cases where torenia stopped. Compare answers
 before and after a local follow-up and review the citations without seeing the stop decision.
 This experimental evaluation tool is opt-in. The models and default search behavior are unchanged.
